@@ -430,9 +430,9 @@ class TabViewModel
     }
 
     // tab content as displayed, before transposition: repeated sections written out where referenced
-    // (with their chords only when chord hints are on), chord hints on sections written without chords
-    // and on the lines a `C ...` continues; without hints, original chords that only repeat a section's
-    // earlier ones are dropped too
+    // (with their chords only when chord hints are on), chord hints on verse and chorus lines written
+    // without chords and on the lines a `C ...` continues (in its place); without hints, original chords
+    // that only repeat a section's earlier ones are dropped too
     private val displayedContentString: LiveData<String> = tab.combine(sectionReferencesExpanded, chordHintsShown) { t, expand, hints ->
         var content = t?.content ?: ""
         if (hints == true) content = continueChords(content) // before expanding, so the copies get the hints too

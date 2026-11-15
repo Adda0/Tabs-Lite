@@ -95,26 +95,31 @@ private fun blankLabel(line: String): String {
 }
 
 /**
- * Chord hints: a verse or chorus written without chords gets the chords of the first section of its
- * kind that has them - the n-th lyric line those of the n-th lyric line there, at the same columns.
- * Verses fall back to the chorus when no verse has chords, and the chorus to the verses when it has
- * none. Only a hint: the lyrics differ, so the chords land roughly where the original had them;
- * they're tagged `{ch~:C}` so they can be shown apart from the chords written where they're played.
+ * Chord hints: a verse or chorus's lyric lines written without chords get the chords of the first
+ * section of its kind that has them - the n-th lyric line those of the n-th lyric line there, at the
+ * same columns; lines with chords of their own keep them. Verses fall back to the chorus when no
+ * verse has chords, and the chorus to the verses when it has none. Sections with chords on lines
+ * other than their lyrics (`R: [: G D :]` above the words) are left as written. Only a hint: the
+ * lyrics differ, so the chords land roughly where the original had them; they're tagged `{ch~:C}`
+ * so they can be shown apart from the chords written where they're played.
  */
 fun addChordHints(content: String): String {
     val lines = content.split("\n").toMutableList()
     val sections = findSections(lines)
-    val sources = mutableMapOf<String, List<String>>() // section key -> its lyric lines with chords
+    val sources = mutableMapOf<String, Section>() // section key -> first section with chords on its lyric lines
     for (section in sections) {
-        val lyricLines = (section.start until section.end).filter { hasLyrics(lines[it]) }
-        if (section.key !in sources && lyricLines.any { CHORD_TAG.containsMatchIn(lines[it]) }) sources[section.key] = lyricLines.map { lines[it] }
+        if (section.key !in sources && (section.start until section.end).any { hasLyrics(lines[it]) && CHORD_TAG.containsMatchIn(lines[it]) }) sources[section.key] = section
     }
     for (section in sections) {
-        if ((section.start until section.end).any { CHORD_TAG.containsMatchIn(lines[it]) }) continue
+        if ((section.start until section.end).any { !hasLyrics(lines[it]) && CHORD_TAG.containsMatchIn(lines[it]) }) continue
         val fallback = when (section.key) { "#" -> sources["R"]; "R" -> sources["#"]; else -> null }
         val source = sources[section.key] ?: fallback ?: continue
+        if (source === section) continue
+        val sourceLines = (source.start until source.end).filter { hasLyrics(lines[it]) }.map { lines[it] }
         val lyricLines = (section.start until section.end).filter { hasLyrics(lines[it]) }
-        lyricLines.zip(source).forEach { (target, from) -> lines[target] = withChordsOf(from, lines[target]) }
+        lyricLines.zip(sourceLines).forEach { (target, from) ->
+            if (!CHORD_TAG.containsMatchIn(lines[target])) lines[target] = withChordsOf(from, lines[target])
+        }
     }
     return lines.joinToString("\n")
 }
@@ -130,11 +135,12 @@ private fun chordName(tag: String): String = stripChordDecorations(tag.substring
  * Chord hints for `C ...`: the lyric lines below it, up to the next blank line, label or `...` line,
  * get the chords of the nearest block above (a paragraph, split at labels too) whose first chords are
  * a C: its lines with chords in turn, starting over when they run out. Lines with chords of their own
- * keep them. Hints written for one `...` can be what a later one continues.
+ * keep them. Hints written for one `...` can be what a later one continues. A `C ...` that gave lines
+ * their chords has said all it had to and goes, but for a section label on its line.
  */
 fun continueChords(content: String): String {
     val lines = content.split("\n").toMutableList()
-    var changed = false
+    val resolved = mutableSetOf<Int>()
     for (marker in lines.indices) {
         val chord = continuedChord(lines[marker]) ?: continue
         val pattern = chordBlocksAbove(lines, marker).firstOrNull { block -> chordName(CHORD_TAG.find(block.first())!!.value) == chord } ?: continue
@@ -143,16 +149,18 @@ fun continueChords(content: String): String {
         while (target < lines.size && displayText(lines[target]).isNotBlank() && continuedChord(lines[target]) == null
             && (target == marker + 1 || labelOf(lines[target]) == null)) {
             if (hasLyrics(lines[target])) {
-                if (!CHORD_TAG.containsMatchIn(lines[target])) {
-                    lines[target] = withChordsOf(pattern[lyricIndex % pattern.size], lines[target])
-                    changed = true
-                }
+                if (!CHORD_TAG.containsMatchIn(lines[target])) lines[target] = withChordsOf(pattern[lyricIndex % pattern.size], lines[target])
                 lyricIndex++
             }
             target++
         }
+        if (lyricIndex > 0) resolved.add(marker)
     }
-    return if (changed) lines.joinToString("\n") else content
+    if (resolved.isEmpty()) return content
+    return lines.mapIndexedNotNull { i, line ->
+        if (i !in resolved) line
+        else SECTION_LABEL.find(displayText(line))?.value // the label stays, the `C ...` after it goes
+    }.joinToString("\n")
 }
 
 /** The lyric lines with chords of each block above [end], nearest block first; blocks start at blank lines and labels */
