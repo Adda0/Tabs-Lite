@@ -9,7 +9,7 @@ package com.gbros.tabslite.utilities
 private const val TAB_OPEN = "[tab]"
 private const val TAB_CLOSE = "[/tab]"
 /** A chord, `{ch:C}`, or a chord hint, `{ch~:C}` (see [addChordHints]) */
-private val CHORD_TAG = Regex("\\{ch~?:[^}]*\\}")
+private val CHORD_TAG = Regex("\\{ch~?:$CHORD_TAG_NAME\\}")
 private val SECTION_LABEL = Regex("^\\s*(\\d{1,2}\\.|(?:Ref|Rec|Coda|[RBIOMC])\\d?:)", RegexOption.IGNORE_CASE)
 /** What may follow a label that only points back at an earlier section: `R:`, `R: 2x`, `R: (3×)` */
 private val REFERENCE_REST = Regex("^\\s*\\(?\\s*(?:\\d+\\s*[x×]|[x×]\\s*\\d+)?\\s*\\)?\\s*$", RegexOption.IGNORE_CASE)
@@ -17,7 +17,7 @@ private val LETTER = Regex("\\p{L}")
 private val REPEAT_COUNT = Regex("(?<!\\p{L})(?:\\d+\\s*[x×]|[x×]\\s*\\d+)(?!\\p{L})", RegexOption.IGNORE_CASE)
 private val BRACED_INSTRUCTION = Regex("^\\s*\\{[^{}]*\\}\\s*$")
 /** A chord followed by an ellipsis, `C ...`: the lines below continue the chords of an earlier verse or chorus opening with C */
-private val CONTINUATION = Regex("^\\s*\\{ch:([^}]*)\\}\\s*(?:\\.\\.\\.|…)\\s*$")
+private val CONTINUATION = Regex("^\\s*\\{ch:($CHORD_TAG_NAME)\\}\\s*(?:\\.\\.\\.|…)\\s*$")
 
 /** [line] as displayed: without its `[tab]` wrapper and chord tags */
 private fun displayText(line: String): String = CHORD_TAG.replace(line.removePrefix(TAB_OPEN).removeSuffix(TAB_CLOSE), "")

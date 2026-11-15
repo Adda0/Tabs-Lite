@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab
 import android.content.Context
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.utilities.CHORD_TAG_NAME
 
 private const val LOG_NAME = "tabslite.ITab          "
 
@@ -100,7 +101,7 @@ interface ITab {
      * Get all the chords used in this tab.  Can be used to download all the chords.
      */
     fun getAllChordNames(): List<String> {
-        val chordPattern = Regex("\\{ch:(.*?)\\}")
+        val chordPattern = Regex("\\{ch:($CHORD_TAG_NAME)\\}")
         val allMatches = chordPattern.findAll(content)
         val allChords = allMatches.map { matchResult -> matchResult.groupValues[1] }
         val uniqueChords = allChords.distinct()

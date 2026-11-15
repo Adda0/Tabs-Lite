@@ -16,7 +16,7 @@ data class CapoSuggestion(val transpose: Int, val capo: Int, val difficulty: Dou
     }
 }
 
-private val CHORD_TAG_REGEX = Regex("\\{ch:([^}]+?)\\}")
+private val CHORD_TAG_REGEX = Regex("\\{ch:(?!\\})($CHORD_TAG_NAME)\\}")
 
 /** Each chord in [content] (`{ch:Am}` tags) with how often it's played */
 fun countChords(content: String): Map<String, Int> =

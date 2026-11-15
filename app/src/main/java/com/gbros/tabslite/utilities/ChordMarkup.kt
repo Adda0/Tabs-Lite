@@ -16,7 +16,13 @@ package com.gbros.tabslite.utilities
 private const val TAB_OPEN_TAG = "[tab]"
 private const val TAB_CLOSE_TAG = "[/tab]"
 private val UG_CHORD_TAG_REGEX = Regex("\\[ch](.*?)\\[/ch]")
-private val APP_CHORD_TAG_REGEX = Regex("\\{ch:([^}]*)\\}")
+/**
+ * What a `{ch:...}` tag can hold: anything but braces, which only come in pairs, unnested
+ * (`{ch:{F}}`), so the tag's closing brace stays the first one at depth 0. Every regex reading chord
+ * tags uses this.
+ */
+const val CHORD_TAG_NAME = "(?:[^{}]|\\{[^{}]*\\})*"
+private val APP_CHORD_TAG_REGEX = Regex("\\{ch:($CHORD_TAG_NAME)\\}")
 
 /**
  * A single bare chord token, e.g. "Em7", "G", "D/F#", "Hm"/"Hmi" (Czech/German notation, where H
@@ -48,7 +54,8 @@ private val CHORD_TOKEN_REGEX = Regex(
 private const val CHORD_DECORATION_CHAR_CLASS = "[()\\[\\]{}<>\\\\]"
 private val CHORD_DECORATION_REGEX = Regex(CHORD_DECORATION_CHAR_CLASS)
 private val LEADING_CHORD_DECORATION_REGEX = Regex("^$CHORD_DECORATION_CHAR_CLASS+")
-private val TAG_INCOMPATIBLE_CHARS_REGEX = Regex("[{}]")
+private val TAG_COMPATIBLE_NAME_REGEX = Regex(CHORD_TAG_NAME)
+private val BRACE_REGEX = Regex("[{}]")
 
 /**
  * Removes any `()[]{}<>\` a chord token was written with, wherever they sit in it - `(D)` -> `D`,
@@ -72,15 +79,14 @@ fun splitChordDecorationPrefix(chordName: String): Pair<String, String> {
 }
 
 /**
- * Keeps a chord token's own notation (parens, square/angle brackets, backslash) intact for display -
- * e.g. "Am(7)" is shown as "Am(7)", not cleaned up to "Am7" - since that punctuation is often
+ * Keeps a chord token's own notation (parens, square/angle/curly brackets, backslash) intact for
+ * display - e.g. "Am(7)" is shown as "Am(7)", "{F}" as "{F}" - since that punctuation is often
  * meaningful to whoever wrote the file (an optional chord change, a single strum, etc.), not just
- * decorative noise. The one exception is a literal `{` or `}`: the app's `{ch:...}` tag format is
- * itself delimited by `}` (see [APP_CHORD_TAG_REGEX]), so a chord name containing one would be
- * indistinguishable from the tag's own closing brace - those two characters can't be preserved
- * without changing that shared delimiter scheme, so they're the only ones actually dropped.
+ * decorative noise. Braces are kept only in unnested pairs ([CHORD_TAG_NAME]); a stray `{` or `}`
+ * would end the `{ch:...}` tag early, so a token with one loses all its braces.
  */
-private fun sanitizeChordNameForTag(token: String): String = TAG_INCOMPATIBLE_CHARS_REGEX.replace(token, "")
+private fun sanitizeChordNameForTag(token: String): String =
+    if (TAG_COMPATIBLE_NAME_REGEX.matches(token)) token else BRACE_REGEX.replace(token, "")
 
 /**
  * Converts `[ch]C[/ch]` tags (Ultimate Guitar's raw wire format) to the app's internal `{ch:C}` format.

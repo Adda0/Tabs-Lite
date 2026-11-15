@@ -9,6 +9,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.utilities.CHORD_TAG_NAME
 
 class TabContent(private val urlHandler: (String) -> Unit, content: String){
     val contentBlocks: List<TabContentBlock>
@@ -172,4 +173,4 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
     //endregion Process Tab Content
 }
 
-private val CHORD_TAG = Regex("\\{ch(~?):([^}]*)\\}")
+private val CHORD_TAG = Regex("\\{ch(~?):($CHORD_TAG_NAME)\\}")

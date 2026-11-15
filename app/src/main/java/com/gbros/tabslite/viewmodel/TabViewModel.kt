@@ -35,6 +35,7 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.data.tab.sortedAsVersions
 import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.CHORD_TAG_NAME
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.LocalFileImporter
 import com.gbros.tabslite.utilities.autoscrollDelayForTempo
@@ -537,7 +538,7 @@ class TabViewModel
         val currentTranspose = tr ?: 0
         val useFlats = f == true
 
-        val chordPattern = Regex("\\{(ch~?):([^}]+?)\\}") // chords and chord hints
+        val chordPattern = Regex("\\{(ch~?):($CHORD_TAG_NAME)\\}") // chords and chord hints
         val transposedContent = chordPattern.replace(currentDbContent) {
             val (tag, chord) = it.destructured
             "{$tag:" + Chord.transposeChord(chord, currentTranspose, useFlats) + "}"
