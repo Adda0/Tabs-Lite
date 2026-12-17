@@ -163,3 +163,7 @@ web/node_modules/
 web/dist/
 web/.env.local
 .firebase/
+
+.devenv/
+# ANDROID_USER_HOME of the dev shell: debug keystore, AVDs, test runner state
+.android/
