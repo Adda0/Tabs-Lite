@@ -109,6 +109,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onChordNotationChange = viewModel::setChordNotation,
             onColumnCountDefaultChange = viewModel::setColumnCountDefault,
             onResetSongColumnCounts = viewModel::resetSongColumnCounts,
+            localSongSettings = { LocalSongSettings(appContainer.localSongFiles) },
         )
     }
 }
@@ -132,6 +133,7 @@ fun AdvancedSettingsScreen(
     onChordNotationChange: (ChordNotation) -> Unit,
     onColumnCountDefaultChange: (Int) -> Unit = {},
     onResetSongColumnCounts: () -> Unit = {},
+    localSongSettings: @Composable () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -153,6 +155,7 @@ fun AdvancedSettingsScreen(
         ) {
             ThemeSetting(theme = state.appTheme, onThemeChange = onAppThemeChange)
             ColumnDefaults(state.columnCountDefault, onColumnCountDefaultChange, onResetSongColumnCounts)
+            localSongSettings()
             if (hasMicrophone) {
                 SmartScrollSetting(
                     mode = state.autoscrollMode,

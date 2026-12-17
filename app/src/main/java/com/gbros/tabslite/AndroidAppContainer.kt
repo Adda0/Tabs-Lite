@@ -19,11 +19,13 @@ import com.gbros.tabslite.platform.AndroidTabPdfWriter
 import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.platform.LocalSongFiles
 import com.gbros.tabslite.platform.MicrophoneAudioInput
 import com.gbros.tabslite.utilities.loadMicrophonePreferences
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +77,8 @@ class AndroidAppContainer private constructor(
         if (storageFull) AppDatabase.inMemory(context) else AppDatabase.getInstance(context),
     )
 
+    val localSongFiles by lazy { LocalSongFiles(context.contentResolver, database) }
+
     /** Whether the copy of the saved data has started, so it's only made once */
     private val copyStarted = AtomicBoolean(false)
 
@@ -109,6 +113,15 @@ class AndroidAppContainer private constructor(
         watchNetwork()
         // the tuner and chord following read these on the main thread
         appScope.launch(Dispatchers.IO) { context.loadMicrophonePreferences() }
+        if (!storageFull) appScope.launch {
+            try {
+                localSongFiles.rescanIfEnabled()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Could not rescan song folders", ex)
+            }
+        }
     }
 
     /**

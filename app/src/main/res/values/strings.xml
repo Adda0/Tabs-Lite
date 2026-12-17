@@ -800,5 +800,19 @@
     <string name="shortcut_toggle_autoscroll" translation_description="Keyboard shortcut list entry: start autoscroll, or pause it if it's running">Start or pause autoscroll</string>
     <string name="shortcut_next_song" translation_description="Keyboard shortcut list entry: open the next song in the playlist the tab was opened from">Next song in playlist</string>
     <string name="shortcut_previous_song" translation_description="Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from">Previous song in playlist</string>
+    <string name="local_song_folders">Local song folders</string>
+    <string name="local_song_add_folder">Add folder</string>
+    <string name="local_song_remove_folder">Remove</string>
+    <string name="local_song_rescan">Rescan</string>
+    <string name="local_song_scanning">Importing song files…</string>
+    <string name="local_song_scan_failed">The song folder could not be imported. Check that the app can access it.</string>
+    <string name="local_song_scan_count">%1$d songs in the local library</string>
+    <string name="local_song_rescan_start">Rescan song folders when the app starts</string>
+    <string name="save_song_file">Save as song file</string>
+    <string name="save_playlist_files">Save all as song files</string>
+    <string name="saved_song_file">Saved as a song file and imported into Local Files</string>
+    <string name="saved_playlist_files">Song files saved: %1$d. Skipped: %2$d. Failed: %3$d.</string>
+    <string name="save_song_file_failed">The song file could not be saved</string>
+    <string name="choose_song_folder">Choose a song folder</string>
 
 </resources>

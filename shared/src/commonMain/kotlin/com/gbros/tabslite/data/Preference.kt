@@ -174,6 +174,9 @@ data class Preference(
          */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
+        /** SAF grants belong to this install; backup restores cannot reuse them. */
+        const val LOCAL_IMPORT_FOLDER_URIS = "LOCAL_IMPORT_FOLDER_URI"
+
         /**
          * The rows that belong to this install rather than to the user, which are forgotten when a
          * backup is restored onto a device: the client ID sent to ultimate-guitar.com (a new
@@ -186,6 +189,7 @@ data class Preference(
             PENDING_SIGN_IN_EMAIL,
             LAST_ACTIVE_REPORT_DAY,
             LAST_TAB_CACHE_CLEAR,
+            LOCAL_IMPORT_FOLDER_URIS,
         )
     }
 }

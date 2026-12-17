@@ -4,6 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabLocalDataTable
 
 /*
  * Database versions of this fork.

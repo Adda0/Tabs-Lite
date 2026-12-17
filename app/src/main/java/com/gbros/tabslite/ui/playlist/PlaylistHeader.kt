@@ -61,6 +61,7 @@ fun PlaylistHeader(
     onSharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
     isSharedWithPeople: Boolean = false,
+    extraMenuItems: @Composable (closeMenu: () -> Unit) -> Unit = {},
 ) {
     val titleField = rememberEditedText(title, onTitleChange)
     val descriptionField = rememberEditedText(description, onDescriptionChange)
@@ -114,6 +115,7 @@ fun PlaylistHeader(
                         leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
                         onClick = { menuShowing = false; onSendFeedback() },
                     )
+                    extraMenuItems { menuShowing = false }
                 }
             }
         )

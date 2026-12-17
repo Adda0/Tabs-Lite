@@ -442,10 +442,15 @@ interface DataAccess {
     /**
      * Get one variation for each chordId
      */
-    @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning GROUP BY chord_id")
+    @Query(
+        "SELECT * FROM chord_variation AS shape WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning " +
+            "AND id = (SELECT candidate.id FROM chord_variation AS candidate WHERE candidate.chord_id = shape.chord_id " +
+            "AND candidate.instrument = shape.instrument AND candidate.tuning = shape.tuning " +
+            "ORDER BY candidate.id NOT LIKE 'local-%', candidate.id LIMIT 1)"
+    )
     fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
-    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
+    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning ORDER BY id NOT LIKE 'local-%', id")
     fun observeChordVariations(chordId: String, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
     @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning")

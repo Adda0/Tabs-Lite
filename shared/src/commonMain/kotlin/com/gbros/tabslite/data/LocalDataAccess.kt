@@ -109,4 +109,16 @@ interface LocalDataAccess {
 
     @Query("DELETE FROM local_tab_personal_data WHERE tab_id = :tabId")
     suspend fun deletePersonalData(tabId: String)
+
+    @Query("SELECT id FROM tabs WHERE tab_access_type = 'local_file'")
+    suspend fun getImportedTabIds(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND tab_access_type = 'local_file')")
+    suspend fun isImportedTab(tabId: String): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM playlist_entry WHERE playlist_id = -3 AND tab_id = :tabId)")
+    suspend fun hasLocalFileEntry(tabId: String): Boolean
+
+    @Query("DELETE FROM chord_variation WHERE id LIKE 'local-%'")
+    suspend fun deleteLocalShapes()
 }
