@@ -2,10 +2,13 @@ package com.gbros.tabslite
 
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -39,6 +42,7 @@ import com.gbros.tabslite.ui.create.navigateToCreatedTab
 import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
+import com.gbros.tabslite.ui.home.HomePage
 import com.gbros.tabslite.ui.home.HomeRoute
 import com.gbros.tabslite.ui.home.homeScreen
 import com.gbros.tabslite.ui.home.popUpToHome
@@ -69,10 +73,16 @@ import androidx.compose.ui.input.key.key
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import com.gbros.tabslite.ui.tuner.navigateToTuner
 import com.gbros.tabslite.ui.tuner.navigateToTuningPicker
 import com.gbros.tabslite.ui.tuner.tunerScreen
 import com.gbros.tabslite.ui.tuner.tuningPickerScreen
+
+/**
+ * A home page requested by another screen, observed live by the remembered navigation graph.
+ */
+val LocalRequestedHomePage = compositionLocalOf<HomePage?> { null }
 
 /**
  * Every screen of the app. Screens don't reference each other: this passes each one the navigation
@@ -119,6 +129,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
     val app = LocalContext.current.appContainer
+    val homePage = remember { mutableStateOf<HomePage?>(null) }
     val accounts = app.edition.accountsAvailable
     val authoring = accounts || app.account.localFirst
     val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({ logNoAccounts("the account screen") })
@@ -146,6 +157,15 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     }
 
     // on a wide window, the lists of songs show the tab picked beside them
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val navigateToTag: (String) -> Unit = { tag ->
+        scope.launch {
+            val selected = app.settings.current().tagFilter
+            if (tag !in selected) app.settings.setTagFilter(selected + tag)
+        }
+        navController.popUpToHome()
+        homePage.value = HomePage.LocalFiles
+    }
     val tabPane = remember(navController, accounts) {
         tabPane(
             onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
@@ -153,6 +173,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
             onNavigateToAccount = navigateToAccount,
+            onNavigateToTag = navigateToTag,
         )
     }
 
@@ -171,6 +192,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // not over the keyboard
     val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
     Column(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalRequestedHomePage provides homePage.value) {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
@@ -189,6 +211,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToTuner = navController::navigateToTuner,
             onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
             tabPane = tabPane,
+            onPageHandled = { homePage.value = null },
         )
 
         advancedSettingsScreen(
@@ -227,7 +250,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
-            onNavigateToAccount = navigateToAccount
+            onNavigateToAccount = navigateToAccount,
+            onNavigateToTag = navigateToTag,
         )
 
         playlistScreen(
@@ -290,6 +314,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             },
         )
     }
+    }  // CompositionLocalProvider
     }  // Column
 }
 

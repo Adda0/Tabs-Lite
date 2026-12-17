@@ -19,6 +19,24 @@ interface LocalDataAccess {
     @Query("SELECT * FROM tab_local_data WHERE tab_id = :tabId")
     suspend fun getTabLocalData(tabId: String): TabLocalData?
 
+    @Query("SELECT tabs.*, MAX(play_history.played_at) AS last_played FROM tabs INNER JOIN play_history ON play_history.tab_id = tabs.id WHERE played_at >= :since GROUP BY tabs.id ORDER BY last_played DESC")
+    fun observeTabsPlayedSince(since: Long): Flow<List<TabWithLastPlayed>>
+
+    @Query("SELECT tab_id, MAX(played_at) AS last_played FROM play_history GROUP BY tab_id")
+    fun observeLastPlayed(): Flow<List<LastPlayed>>
+
+    @Query("SELECT tab_id, COUNT(id) AS play_count FROM play_history GROUP BY tab_id")
+    fun observePlayCounts(): Flow<List<PlayCount>>
+
+    @Query("SELECT * FROM tab_local_data")
+    fun observeAllTabLocalData(): Flow<List<TabLocalData>>
+
+    @Insert
+    suspend fun insert(play: PlayHistory)
+
+    @Query("SELECT tags FROM tab_local_data WHERE tags != ''")
+    fun observeAllTagLists(): Flow<List<String>>
+
     @Query("SELECT * FROM tab_local_data WHERE tab_id IN (:tabIds)")
     suspend fun getTabLocalData(tabIds: List<String>): List<TabLocalData>
 

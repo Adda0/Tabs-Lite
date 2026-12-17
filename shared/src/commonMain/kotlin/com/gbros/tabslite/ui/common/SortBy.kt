@@ -7,7 +7,10 @@ enum class SortBy {
     DateAdded,
     Name,
     ArtistName,
-    Popularity;
+    Popularity,
+    LastPlayed,
+    NotPlayedRecently,
+    MostPlayed;
 
     // labels: SortByLabels.kt in the app
     companion object

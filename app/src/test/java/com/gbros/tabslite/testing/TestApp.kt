@@ -175,8 +175,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val dispatcher = StandardTestDispatcher()
 
-    private lateinit var database: AppDatabase
-    private val dataAccess: DataAccess get() = database.dataAccess()
+    internal lateinit var database: AppDatabase
+    internal val dataAccess: DataAccess get() = database.dataAccess()
     private lateinit var tabs: TabRepository
     lateinit var account: AccountRepository
         private set
@@ -414,7 +414,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, localData = database.localDataAccess(), clock = clock, tonightRefresh = timerClockMs.map { }))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -595,6 +595,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 cast = cast,
                 savedState = savedState,
                 localData = database.localDataAccess(),
+                clock = clock,
             )
         )
         return TestTabScreen(viewModel, documents).also {

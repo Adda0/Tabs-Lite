@@ -42,9 +42,10 @@ fun SongListItem(
      * Whether a picked song has a check mark in front of it; false where the caller draws one itself
      */
     showSelectedIcon: Boolean = true,
+    playCount: Int? = null,
 ) {
     Card(colors = songCardColors(selected)) {
-        SongListItemRow(song = song, showSelectedIcon = selected, modifier = modifier)
+        SongListItemRow(song = song, showSelectedIcon = selected, playCount = playCount, modifier = modifier)
     }
 }
 
@@ -61,7 +62,7 @@ fun songCardColors(selected: Boolean): CardColors =
  * @param showSelectedIcon Whether to draw a check mark in front of the song
  */
 @Composable
-fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier) {
+fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier, playCount: Int? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -88,6 +89,7 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
                 text = song.artistName,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (playCount != null) Text(pluralStringResource(R.plurals.tab_play_count, playCount, playCount), style = MaterialTheme.typography.bodySmall)
         }
         if (song.isPrivate && song.isSharedWithOthers) {
             val people = song.readers.size - 1

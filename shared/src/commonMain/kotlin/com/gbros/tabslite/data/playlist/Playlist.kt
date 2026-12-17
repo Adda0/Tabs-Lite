@@ -83,6 +83,9 @@ data class Playlist(
          */
         const val TOP_TABS_PLAYLIST_ID = -2
 
+        /** The device-imported songs maintained by LocalSongFiles, not a user playlist. */
+        const val LOCAL_FILES_PLAYLIST_ID = -3
+
         /**
          * The lowest ID a playlist of the user's can have: negative IDs are reserved
          */

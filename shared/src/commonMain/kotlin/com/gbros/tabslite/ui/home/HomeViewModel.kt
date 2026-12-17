@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.LocalDataAccess
+import com.gbros.tabslite.data.TabWithLastPlayed
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
@@ -35,15 +37,19 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /**
  * One of the song lists on the home screen (Favorites or Popular)
@@ -72,6 +78,12 @@ data class SongListUiState(
 data class HomeUiState(
     val favorites: SongListUiState = SongListUiState(sortBy = Settings().favoritesSort),
     val popular: SongListUiState = SongListUiState(sortBy = Settings().popularSort),
+    val localFiles: SongListUiState = SongListUiState(sortBy = Settings().localFilesSort),
+    val tonight: SongListUiState = SongListUiState(sortBy = SortBy.LastPlayed),
+    val lastPlayed: Map<String, Long> = emptyMap(),
+    val playCounts: Map<String, Int> = emptyMap(),
+    val availableTags: List<String> = emptyList(),
+    val selectedTags: Set<String> = emptySet(),
 
     /**
      * The user's playlists, sorted by [playlistsSortBy]
@@ -222,6 +234,14 @@ class HomeViewModel(
      * The backup files the user picks to import from or export to
      */
     private val documents: DocumentFiles,
+    private val localData: LocalDataAccess,
+    private val clock: Clock = Clock.System,
+    private val tonightRefresh: Flow<Unit> = flow {
+        while (true) {
+            emit(Unit)
+            delay(60_000L)
+        }
+    },
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
@@ -239,16 +259,47 @@ class HomeViewModel(
         selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
     }
 
+    private val localLibrary = localData.observeAllTabLocalData()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val localSongLists = combine(
+        playlists.observePlaylistTabs(Playlist.LOCAL_FILES_PLAYLIST_ID),
+        localLibrary,
+        localData.observeLastPlayed().map { plays -> plays.associate { it.tabId to it.lastPlayed } },
+        localData.observePlayCounts().map { counts -> counts.associate { it.tabId to it.playCount } },
+        tonightRefresh.flatMapLatest { localData.observeTabsPlayedSince(clock.now().toEpochMilliseconds() - RECENTLY_PLAYED_MS) },
+    ) { localSongs, metadata, lastPlayed, playCounts, tonight: List<TabWithLastPlayed> ->
+        val metadataByTab = metadata.associateBy { it.tabId }
+        val tonightSongs = tonight.map { PlayedSong(it.tab, it.lastPlayed).playlistTab() }
+        LocalSongLists(localSongs, tonightSongs, metadataByTab, lastPlayed, playCounts)
+    }
+
+    private data class LocalSongLists(
+        val localSongs: List<PlaylistTab>,
+        val tonight: List<PlaylistTab>,
+        val metadata: Map<String, com.gbros.tabslite.data.tab.TabLocalData>,
+        val lastPlayed: Map<String, Long>,
+        val playCounts: Map<String, Int>,
+    )
+
     private val songLists = combine(
         playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID),
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
         playlists.observePlaylists(),
         settings.settings,
-        selection.state,
-    ) { favorites, popular, playlistList, settings, selection ->
+        combine(localSongLists, selection.state) { local, selection -> local to selection },
+    ) { favorites, popular, playlistList, settings, localState ->
+        val (local, selection) = localState
+        val localDisplay = displaySongs(local.localSongs, local.metadata, settings.tagFilter, settings.localFilesSort, local.lastPlayed, local.playCounts)
         HomeUiState(
-            favorites = SongListUiState(sortSongs(favorites, settings.favoritesSort), settings.favoritesSort),
-            popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
+            favorites = SongListUiState(displaySongs(favorites, local.metadata, settings.tagFilter, settings.favoritesSort, local.lastPlayed, local.playCounts).songs, settings.favoritesSort),
+            popular = SongListUiState(displaySongs(popular, local.metadata, settings.tagFilter, settings.popularSort, local.lastPlayed, local.playCounts).songs, settings.popularSort),
+            localFiles = SongListUiState(localDisplay.songs, settings.localFilesSort),
+            tonight = SongListUiState(displaySongs(local.tonight, local.metadata, settings.tagFilter, SortBy.LastPlayed, local.lastPlayed, local.playCounts).songs, SortBy.LastPlayed),
+            lastPlayed = local.lastPlayed,
+            playCounts = local.playCounts,
+            availableTags = localDisplay.tags,
+            selectedTags = settings.tagFilter,
             playlists = sortPlaylists(playlistList, settings.playlistSort),
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
@@ -339,6 +390,27 @@ class HomeViewModel(
 
     fun sortPopular(sortBy: SortBy) {
         viewModelScope.launch { settings.setPopularSort(sortBy) }
+    }
+
+    fun sortLocalFiles(sortBy: SortBy) {
+        viewModelScope.launch { settings.setLocalFilesSort(sortBy) }
+    }
+
+    fun toggleTagFilter(tagKey: String) {
+        viewModelScope.launch {
+            val selected = settings.current().tagFilter
+            settings.setTagFilter(if (tagKey in selected) selected - tagKey else selected + tagKey)
+        }
+    }
+
+    fun saveTonightAsPlaylist(title: String) {
+        val songs = state.value.tonight.songs
+        if (songs.isEmpty()) return
+        playlists.edit {
+            val playlist = createPlaylist(title, "")
+            addAllToPlaylist(playlist.playlistId, songs.asReversed())
+        }
+        progress.update { it.copy(userMessage = UserMessage(Message.TonightSavedAsPlaylist, listOf(title))) }
     }
 
     fun sortPlaylists(sortBy: PlaylistsSortBy) {
@@ -510,12 +582,7 @@ class HomeViewModel(
          */
         private const val EXPORT_FINISHED_SHOWN_MS = 700L
 
-        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {
-            SortBy.Name -> songs.sortedBy { it.tab.songName }
-            SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
-            SortBy.ArtistName -> songs.sortedBy { it.tab.artistName }
-            SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
-        }
+        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = com.gbros.tabslite.ui.home.sortSongs(songs, sortBy)
 
         /**
          * The playlists whose title or description has every word of [query] (ignoring case); all of

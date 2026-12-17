@@ -5,6 +5,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
+import com.gbros.tabslite.utilities.tagKey
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,8 +66,21 @@ fun SongListView(
      * Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText]
      */
     isLoading: Boolean = false,
+    playCounts: Map<String, Int> = emptyMap(),
+    lastPlayed: Map<String, Long> = emptyMap(),
+    tags: List<String> = emptyList(),
+    selectedTags: Set<String> = emptySet(),
+    onToggleTag: (String) -> Unit = {},
 ){
     Column {
+        val chips = selectedTags.map { key -> tags.firstOrNull { tagKey(it) == key } ?: key } + tags.filter { tagKey(it) !in selectedTags }
+        if (chips.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                for (tag in chips) {
+                    FilterChip(selected = tagKey(tag) in selectedTags, onClick = { onToggleTag(tagKey(tag)) }, label = { Text("#$tag") })
+                }
+            }
+        }
         if (isLoading) {
             // shows nothing until the songs are read, which is quick, so a spinner would only flash
         } else if (songs.isEmpty()) {
@@ -71,36 +94,43 @@ fun SongListView(
             }
         } else {
             CenteredListWidth { padding ->
-                LazyColumn(
-                    verticalArrangement = verticalArrangement,
-                    contentPadding = padding,
-                    modifier = modifier
-                ) {
-                    item {
-                        Spacer(modifier = Modifier.height(height = 6.dp))
-                        Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
-                            top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
-                        )))
+                Box {
+                    LazyColumn(
+                        verticalArrangement = verticalArrangement,
+                        contentPadding = padding,
+                        modifier = modifier
+                    ) {
+                        item {
+                            Spacer(modifier = Modifier.height(height = 6.dp))
+                            Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
+                                top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
+                            )))
+                        }
+                        items(songs, key = { it.entry.entryId }) { song ->
+                            val open = { onNavigateToTab(song.tab.tabId) }
+                            SongListItem(
+                                modifier = if (onToggleSelected == null) {
+                                    Modifier.clickable(onClick = open)
+                                } else {
+                                    Modifier.combinedClickable(
+                                        onClick = { if (selectedEntryIds.isEmpty()) open() else onToggleSelected(song.entry.entryId) },
+                                        onLongClick = { onToggleSelected(song.entry.entryId) },
+                                    )
+                                },
+                                song = song.tab,
+                                playCount = playCounts[song.tab.tabId],
+                                selected = song.entry.entryId in selectedEntryIds,
+                            )
+                        }
+                        item {
+                            Spacer(modifier = Modifier.height(height = 24.dp))
+                            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.safeContent))
+                        }
                     }
-                    items(songs, key = { it.entry.entryId }) { song ->
-                        val open = { onNavigateToTab(song.tab.tabId) }
-                        SongListItem(
-                            modifier = if (onToggleSelected == null) {
-                                Modifier.clickable(onClick = open)
-                            } else {
-                                Modifier.combinedClickable(
-                                    onClick = { if (selectedEntryIds.isEmpty()) open() else onToggleSelected(song.entry.entryId) },
-                                    onLongClick = { onToggleSelected(song.entry.entryId) },
-                                )
-                            },
-                            song = song.tab,
-                            selected = song.entry.entryId in selectedEntryIds,
-                        )
-                    }
-                    item {
-                        Spacer(modifier = Modifier.height(height = 24.dp))
-                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.safeContent))
-                    }
+                    SmallFloatingActionButton(
+                        onClick = { pickRandomSong(songs, lastPlayed, System.currentTimeMillis())?.let { onNavigateToTab(it.tab.tabId) } },
+                        modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeContent).padding(8.dp),
+                    ) { Icon(Icons.Default.Shuffle, contentDescription = stringResource(R.string.action_random_song)) }
                 }
             }
         }

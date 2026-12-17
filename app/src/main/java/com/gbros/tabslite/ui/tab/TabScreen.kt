@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,6 +92,8 @@ import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.platform.SaveSongMenuHost
+import com.gbros.tabslite.platform.SaveRequest
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
@@ -240,6 +243,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToTag: (String) -> Unit,
 ) {
     composable<TabRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN })
@@ -261,6 +265,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTag = onNavigateToTag,
         )
     }
 
@@ -279,6 +284,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTag = onNavigateToTag,
         )
     }
 }
@@ -293,6 +299,7 @@ fun tabPane(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToTag: (String) -> Unit,
 ) = TabPane { target, controls ->
     TabDestination(
         tabId = (target as? TabTarget.Tab)?.tabId,
@@ -312,6 +319,7 @@ fun tabPane(
         onNavigateToSuggestFix = onNavigateToSuggestFix,
         onNavigateToEditOwnTab = onNavigateToEditOwnTab,
         onNavigateToAccount = onNavigateToAccount,
+        onNavigateToTag = onNavigateToTag,
         navigationIcon = controls.onToggleList?.let { onToggleList ->
             { ToggleListButton(listShown = controls.listShown, onClick = onToggleList) }
         },
@@ -354,9 +362,53 @@ private fun TabDestination(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToTag: (String) -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
+    SaveSongMenuHost { saveSong ->
+        TabDestinationBody(
+            app = app,
+            saveSong = saveSong,
+            tabId = tabId,
+            entryId = entryId,
+            invite = invite,
+            source = source,
+            lifecycleOwner = lifecycleOwner,
+            onNavigateBack = onNavigateBack,
+            onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
+            onNavigateToTabVersionById = onNavigateToTabVersionById,
+            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
+            onNavigateToNewVersion = onNavigateToNewVersion,
+            onNavigateToSuggestFix = onNavigateToSuggestFix,
+            onNavigateToEditOwnTab = onNavigateToEditOwnTab,
+            onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTag = onNavigateToTag,
+            navigationIcon = navigationIcon,
+        )
+    }
+}
+
+@Composable
+private fun TabDestinationBody(
+    app: com.gbros.tabslite.AndroidAppContainer,
+    saveSong: (SaveRequest) -> Unit,
+    tabId: String?,
+    entryId: Int?,
+    invite: String?,
+    source: UsageMetrics.TabSource?,
+    lifecycleOwner: LifecycleOwner,
+    onNavigateBack: () -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
+    onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onNavigateToTag: (String) -> Unit,
+    navigationIcon: (@Composable () -> Unit)?,
+) {
     val hasMicrophone = LocalContext.current.hasMicrophone()
 
     // default the font size to whatever the user default font size is.  This respects system font settings.
@@ -394,6 +446,7 @@ private fun TabDestination(
             savedState = savedStateHandleIfKept(),
             localData = app.database.localDataAccess(),
             tempoLineHeightPx = { with(density) { it.sp.toPx() } * 2.4f },
+            writeLocalTags = app.localSongFiles::writeTags,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -494,8 +547,8 @@ private fun TabDestination(
             onTransposeDownClick = viewModel::onTransposeDownClick,
             onTransposeResetClick = viewModel::onTransposeResetClick,
             onCapoStep = viewModel::onCapoStep,
-            onToggleFavoriteKey = { viewModel.onToggleFavoriteKey() },
-            onSelectFavoriteKey = { viewModel.onSelectFavoriteKey(it) },
+            onToggleFavoriteKey = { viewModel.onToggleFavoriteKey { id, favorites -> app.localSongFiles.writeFavorites(id, favorites) } },
+            onSelectFavoriteKey = { favorite -> viewModel.onSelectFavoriteKey(favorite) { id, favorites -> app.localSongFiles.writeFavorites(id, favorites) } },
             onSelectOriginalKey = viewModel::onTransposeToOriginalClick,
             onSelectCapoSuggestion = viewModel::onCapoSuggestionClick,
             onTextClick = viewModel::onChordClick,
@@ -504,7 +557,7 @@ private fun TabDestination(
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
-            onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
+            onAutoscrollSliderValueChangeFinished = { viewModel.onAutoscrollSliderValueChangeFinished { id, value -> app.localSongFiles.writeAutoscroll(id, value) } },
             onAutoscrollResetClick = viewModel::onAutoscrollResetClick,
             onReload = viewModel::onReload,
             onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
@@ -537,6 +590,8 @@ private fun TabDestination(
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
             onDeleteTab = viewModel::onDeleteTab,
+            onTagClick = onNavigateToTag,
+            onTagsChange = viewModel::onTagsChange,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -555,6 +610,7 @@ private fun TabDestination(
             navigationIcon = navigationIcon,
             tvRemote = tvRemote,
             startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
+            onSaveSongFile = { state.tab?.let { saveSong(SaveRequest.Single(it.tabId)) } },
         )
     }
     if (invite != null && tabId != null) {
@@ -645,6 +701,8 @@ fun TabScreen(
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
     onDeleteTab: () -> Unit = {},
+    onTagClick: (String) -> Unit = {},
+    onTagsChange: (List<String>) -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
      */
@@ -674,6 +732,7 @@ fun TabScreen(
     onSelectOriginalKey: () -> Unit = {},
     onSelectCapoSuggestion: (CapoSuggestion) -> Unit = {},
     onAutoscrollResetClick: (() -> Unit)? = null,
+    onSaveSongFile: () -> Unit = {},
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
     LaunchedEffect(state.isTabDeleted) {
@@ -1011,6 +1070,10 @@ fun TabScreen(
                         onHeaderDiagramsToggled = onHeaderDiagramsToggled,
                         onBlankLinesHiddenToggled = onBlankLinesHiddenToggled,
                     )
+                    if (tab != null && tab.tabAccessType != "local_file") DropdownMenuItem(
+                        text = { Text(stringResource(R.string.save_song_file)) },
+                        onClick = { closeMenu(); onSaveSongFile() },
+                    )
                 },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
@@ -1047,6 +1110,18 @@ fun TabScreen(
                     .fillMaxWidth()
                     .padding(bottom = 4.dp)
             )
+            var showEditTags by remember { mutableStateOf(false) }
+            if (state.tags.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (tag in state.tags) TextButton(onClick = { onTagClick(com.gbros.tabslite.utilities.tagKey(tag)) }) { Text("#$tag") }
+                    TextButton(onClick = { showEditTags = true }) { Text(stringResource(R.string.tab_edit_tags)) }
+                }
+            } else if (tab != null) {
+                TextButton(onClick = { showEditTags = true }) { Text(stringResource(R.string.tab_edit_tags)) }
+            }
+            if (showEditTags) {
+                EditTagsDialog(tags = state.tags, allTags = state.allTags, onConfirm = onTagsChange, onDismiss = { showEditTags = false })
+            }
             if (playlist != null) {
                 TabPlaylistNavigation(
                     title = playlist.title,

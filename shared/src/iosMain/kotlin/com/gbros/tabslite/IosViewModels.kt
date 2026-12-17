@@ -37,6 +37,7 @@ class IosViewModels(private val app: AppContainer) {
         storage = StorageStatus.Available,
         feedback = app.feedback,
         documents = app.documents,
+        localData = app.database.localDataAccess(),
     )
 
     fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.account)

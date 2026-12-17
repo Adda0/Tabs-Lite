@@ -9,6 +9,7 @@ import com.gbros.tabslite.R
  */
 @StringRes
 fun Message.stringRes(): Int = when (this) {
+    Message.TonightSavedAsPlaylist -> R.string.message_tonight_saved_as_playlist
     Message.ChordFollowMicrophoneError -> R.string.message_chord_follow_microphone_error
     Message.ChordFollowNeedsMicrophone -> R.string.message_chord_follow_needs_microphone
     Message.ChordLoadFailed -> R.string.message_chord_load_failed

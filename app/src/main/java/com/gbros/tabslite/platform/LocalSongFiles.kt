@@ -44,7 +44,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
-const val LOCAL_FILES_PLAYLIST_ID = -3
 
 private const val STARTUP_PREF = "RESCAN_LOCAL_SONGS_ON_START"
 private const val FILE_ACCESS_TYPE = "local_file"
@@ -82,6 +81,11 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
             val updated = readFolders() - folder
             val count = import(updated)
             saveFolders(updated)
+            try {
+                resolver.releasePersistableUriPermission(folder, GRANT)
+            } catch (_: SecurityException) {
+                // This provider didn't grant a lasting permission.
+            }
             count
         }
     }
@@ -119,7 +123,8 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
 
     private data class Scan(val songs: Map<String, Child>, val tables: Map<String, Pair<Int, Child>>)
 
-    private fun scan(folders: List<Uri>): Scan {
+    private suspend fun scan(folders: List<Uri>): Scan {
+        val importedIds = local.getImportedTabIds().toSet()
         val songs = linkedMapOf<String, Child>()
         val tables = mutableMapOf<String, Pair<Int, Child>>()
         for (root in folders) {
@@ -135,8 +140,8 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
                             if (depth < (tables[name]?.first ?: Int.MAX_VALUE)) tables[name] = depth to child
                         }
                         name.endsWith(".song") || name.endsWith(".txt") -> {
-                            // Keep the original ID for the first occurrence of a relative path.
-                            songs[if (path in songs) "$root/$path" else path] = child
+                            // Preserve the old ID if this folder previously supplied the duplicate.
+                            songs[if (path in songs || tabId("$root/$path") in importedIds) "$root/$path" else path] = child
                         }
                     }
                 }
@@ -185,7 +190,7 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
             }
         }
         db.withTransaction {
-            dao.insert(Playlist(playlistId = LOCAL_FILES_PLAYLIST_ID, userCreated = false, title = "Local Files", dateCreated = now, dateModified = now, description = ""))
+            dao.insert(Playlist(playlistId = Playlist.LOCAL_FILES_PLAYLIST_ID, userCreated = false, title = "Local Files", dateCreated = now, dateModified = now, description = ""))
             local.deleteLocalShapes()
             val tuning = requireNotNull(ChordTuning.standard(Instrument.Guitar)).notes
             dao.insertAll(chords.groupBy { ChordLookup.lookupName(it.name) }.flatMap { (name, fingerings) ->
@@ -226,7 +231,7 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
                 if (autoscroll != null && dao.getTabSettings(id)?.autoscrollSliderPosition == null) {
                     dao.setTabAutoscrollPosition(id, autoscroll)
                 }
-                if (!local.hasLocalFileEntry(id)) dao.appendToPlaylist(LOCAL_FILES_PLAYLIST_ID, id, old.defaultTranspose)
+                if (!local.hasLocalFileEntry(id)) dao.appendToPlaylist(Playlist.LOCAL_FILES_PLAYLIST_ID, id, old.defaultTranspose)
             }
             for (id in local.getImportedTabIds()) {
                 if (id in seen) continue
@@ -254,7 +259,8 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
     private suspend fun rewrite(tabId: String, change: suspend (String) -> String) = withContext(Dispatchers.IO) {
         lock.withLock {
             if (!local.isImportedTab(tabId)) return@withLock
-            val file = scan(readFolders()).songs.entries.firstOrNull { (path, _) -> tabId(path) == tabId }?.value ?: return@withLock
+            val file = scan(readFolders()).songs.entries.firstOrNull { (path, _) -> tabId(path) == tabId }?.value
+                ?: throw IOException("The imported song file was moved or removed")
             val raw = documents.readText(file.uri.toString()) ?: throw IOException("Could not read song file")
             val revised = change(raw)
             if (raw != revised) writeText(file.uri, revised)
@@ -265,8 +271,18 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
 
     suspend fun saveSong(folder: Uri, tab: Tab, source: String): String = withContext(Dispatchers.IO) {
         lock.withLock {
+            val chosen = folder.takeUnless { it in readFolders() }
             val name = checkNotNull(writeSong(folder, tab, source, skipExisting = false))
-            import(readFolders())
+            val updated = readFolders() + listOfNotNull(chosen)
+            import(updated)
+            if (chosen != null) {
+                try {
+                    resolver.takePersistableUriPermission(chosen, GRANT)
+                    saveFolders(updated)
+                } catch (_: SecurityException) {
+                    // The document is still saved; this provider can't grant recurring access.
+                }
+            }
             name
         }
     }
@@ -294,7 +310,19 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
                     failed++
                 }
             }
-            if (saved > 0) import(readFolders())
+            if (saved > 0) {
+                val chosen = folder.takeUnless { it in readFolders() }
+                val updated = readFolders() + listOfNotNull(chosen)
+                import(updated)
+                if (chosen != null) {
+                    try {
+                        resolver.takePersistableUriPermission(chosen, GRANT)
+                        saveFolders(updated)
+                    } catch (_: SecurityException) {
+                        // Some document providers only grant access to the returned file.
+                    }
+                }
+            }
             SavedSongs(saved, skipped, failed)
         }
     }
@@ -327,7 +355,12 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
         val root = DocumentsContract.buildDocumentUriUsingTree(folder, id)
         val file = DocumentsContract.createDocument(resolver, root, "application/octet-stream", name)
             ?: throw IOException("Could not create song file")
-        writeText(file, text)
+        try {
+            writeText(file, text)
+        } catch (ex: Exception) {
+            DocumentsContract.deleteDocument(resolver, file)
+            throw ex
+        }
         return name
     }
 

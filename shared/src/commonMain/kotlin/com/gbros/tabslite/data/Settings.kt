@@ -28,6 +28,8 @@ data class Settings(
     val favoritesSort: SortBy = SortBy.DateAdded,
     val popularSort: SortBy = SortBy.Popularity,
     val playlistSort: PlaylistsSortBy = PlaylistsSortBy.Name,
+    val localFilesSort: SortBy = SortBy.Name,
+    val tagFilter: Set<String> = emptySet(),
 
     /**
      * The last-used autoscroll speed slider position (0 to 1), for tabs without their own saved speed
@@ -151,6 +153,8 @@ data class Settings(
                 favoritesSort = values[Preference.FAVORITES_SORT].toEnumOr(defaults.favoritesSort),
                 popularSort = values[Preference.POPULAR_SORT].toEnumOr(defaults.popularSort),
                 playlistSort = values[Preference.PLAYLIST_SORT].toEnumOr(defaults.playlistSort),
+                localFilesSort = values[Preference.LOCAL_FILES_SORT].toEnumOr(defaults.localFilesSort),
+                tagFilter = values[Preference.TAG_FILTER].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
                 autoscrollSpeed = values[Preference.AUTOSCROLL_DELAY]?.toFloatOrNull() ?: defaults.autoscrollSpeed,
                 instrument = values[Preference.INSTRUMENT].toEnumOr(defaults.instrument),
                 useFlats = values[Preference.USE_FLATS]?.toBooleanStrictOrNull() ?: defaults.useFlats,
@@ -264,6 +268,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setFavoritesSort(sortBy: SortBy) = save(Preference.FAVORITES_SORT, sortBy.name)
     suspend fun setPopularSort(sortBy: SortBy) = save(Preference.POPULAR_SORT, sortBy.name)
     suspend fun setPlaylistSort(sortBy: PlaylistsSortBy) = save(Preference.PLAYLIST_SORT, sortBy.name)
+    suspend fun setLocalFilesSort(sortBy: SortBy) = save(Preference.LOCAL_FILES_SORT, sortBy.name)
+    suspend fun setTagFilter(tags: Set<String>) = save(Preference.TAG_FILTER, tags.joinToString(","))
     suspend fun setAutoscrollSpeed(sliderPosition: Float) = save(Preference.AUTOSCROLL_DELAY, sliderPosition.toString())
     suspend fun setInstrument(instrument: Instrument) = save(Preference.INSTRUMENT, instrument.name)
     suspend fun setUseFlats(useFlats: Boolean) = save(Preference.USE_FLATS, useFlats.toString())

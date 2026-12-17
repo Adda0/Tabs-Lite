@@ -8,6 +8,7 @@ package com.gbros.tabslite.ui.common
  * @param key The name of the message's Android string resource
  */
 enum class Message(val key: String) {
+    TonightSavedAsPlaylist("message_tonight_saved_as_playlist"),
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),
     ChordFollowNeedsMicrophone("message_chord_follow_needs_microphone"),
     ChordLoadFailed("message_chord_load_failed"),

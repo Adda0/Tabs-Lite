@@ -21,6 +21,8 @@ data class Preference(
     @ColumnInfo(name = "value") val value: String = "",
 ) {
     companion object {
+        const val LOCAL_FILES_SORT: String = "LOCAL_FILES_SORT"
+        const val TAG_FILTER: String = "TAG_FILTER"
         /** The order the Favorites playlist is shown in */
         const val FAVORITES_SORT: String = "FAVORITES_SORT"
 

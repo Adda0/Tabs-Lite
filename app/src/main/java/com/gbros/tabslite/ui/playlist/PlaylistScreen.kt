@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +47,8 @@ import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.sendLink
+import com.gbros.tabslite.platform.SaveRequest
+import com.gbros.tabslite.platform.SaveSongMenuHost
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
@@ -113,15 +116,18 @@ fun NavGraphBuilder.playlistScreen(
         }
 
         TabListDetail(tabPane) { openTab ->
-            PlaylistScreen(
-                state = state,
-                actions = actions,
+            SaveSongMenuHost { save ->
+                PlaylistScreen(
+                    state = state,
+                    onSaveSongs = { save(SaveRequest.Many(it)) },
+                    actions = actions,
                 sharingActions = sharingActions,
                 selectionActions = selectionActions,
                 onNavigateToAccount = onNavigateToAccount,
                 onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.PLAYLIST)) { onNavigateToTabByPlaylistEntryId(id) } },
-                onNavigateBack = onNavigateBack
-            )
+                    onNavigateBack = onNavigateBack
+                )
+            }
         }
     }
 }
@@ -159,6 +165,7 @@ class PlaylistSharingActions(
 @Composable
 fun PlaylistScreen(
     state: PlaylistUiState,
+    onSaveSongs: (List<com.gbros.tabslite.data.tab.Tab>) -> Unit = {},
     actions: PlaylistActions,
     sharingActions: PlaylistSharingActions,
     selectionActions: SongSelectionActions,
@@ -202,6 +209,12 @@ fun PlaylistScreen(
                 } else null,
                 isShared = state.shareLink != null,
                 isSharedWithPeople = state.memberCount > 0,
+                extraMenuItems = { closeMenu ->
+                    if (state.songs.isNotEmpty()) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.save_playlist_files)) },
+                        onClick = { closeMenu(); onSaveSongs(state.songs.map { it.tab }) },
+                    )
+                },
             )
 
             // while songs are picked, a bar to add them to another playlist covers the title bar

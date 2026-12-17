@@ -23,6 +23,7 @@ import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.PlayHistory
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
@@ -76,6 +77,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -105,6 +107,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -515,6 +518,8 @@ data class TabUiState(
      * The user deleted this (their own private) tab, so the screen closes
      */
     val isTabDeleted: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val allTags: List<String> = emptyList(),
 
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
@@ -662,6 +667,8 @@ class TabViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     private val localData: LocalDataAccess,
     private val tempoLineHeightPx: (fontSp: Float) -> Float = { it * 2.4f },
+    private val writeLocalTags: suspend (String, List<String>) -> Unit = { _, _ -> },
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
     //#region state
@@ -1063,7 +1070,14 @@ class TabViewModel(
      */
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
+    private val localMetadata: Flow<com.gbros.tabslite.data.tab.TabLocalData?> = source.map { it?.tab?.tabId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else localData.observeTabLocalData(id) }
+
+    private val localMetadataPart = combine(localMetadata, localData.observeAllTagLists()) { metadata, tagLists ->
+        TabUiState(tags = com.gbros.tabslite.utilities.parseTags(metadata?.tags.orEmpty()), allTags = com.gbros.tabslite.utilities.allTags(tagLists))
+    }
+
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist, localMetadata) { source, transposed, isFavorite, versions, playlist, metadata ->
         val content = transposed?.content
         TabPart(
             TabUiState(
@@ -1075,6 +1089,7 @@ class TabViewModel(
                 isFavorite = isFavorite,
                 songVersions = versions,
                 playlist = playlist,
+                tags = com.gbros.tabslite.utilities.parseTags(metadata?.tags.orEmpty()),
             ),
             source.playingTranspose(),
         )
@@ -1154,7 +1169,7 @@ class TabViewModel(
 
     //#endregion
 
-    private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
+    private val baseState: StateFlow<TabUiState> = combine(tabPart, localMetadataPart, chordsPart, userPart, followPart, screen) { tabPart, localMetadata, chordsPart, user, follow, screen ->
         val followState = screen.followState.takeIf { screen.listening }
         val signedIn = user.signedInUid != null
         val tab = tabPart.state.tab
@@ -1176,6 +1191,7 @@ class TabViewModel(
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
+            allTags = localMetadata.allTags,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             sectionReferencesExpanded = user.sectionReferencesExpanded,
@@ -1618,8 +1634,14 @@ class TabViewModel(
         screen.update { it.copy(localFavoriteKeys = favorites) }
         playlists.edit {
             favoriteKeyWrites.withLock {
-                localData.setFavoriteKeys(tab.tabId, formatFavoriteKeys(favorites), favorites.firstOrNull { it.best }?.transpose)
-                onSaved?.invoke(tab.tabId, favorites)
+                try {
+                    localData.setFavoriteKeys(tab.tabId, formatFavoriteKeys(favorites), favorites.firstOrNull { it.best }?.transpose)
+                    onSaved?.invoke(tab.tabId, favorites)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
+                }
             }
         }
     }
@@ -1665,12 +1687,18 @@ class TabViewModel(
     fun onAutoscrollSliderValueChangeFinished(onSaved: (suspend (String, Float) -> Unit)?) {
         val sliderPosition = screen.value.autoscroll.sliderPosition
         viewModelScope.launch(ioDispatcher) {
-            autoscrollWrites.withLock {
-                settings.setAutoscrollSpeed(sliderPosition)
-                resolveTabId()?.let { id ->
-                    tabs.saveAutoscrollPosition(id, sliderPosition)
-                    onSaved?.invoke(id, sliderPosition)
+            try {
+                autoscrollWrites.withLock {
+                    settings.setAutoscrollSpeed(sliderPosition)
+                    resolveTabId()?.let { id ->
+                        tabs.saveAutoscrollPosition(id, sliderPosition)
+                        onSaved?.invoke(id, sliderPosition)
+                    }
                 }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
             }
         }
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
@@ -1679,10 +1707,37 @@ class TabViewModel(
     /**
      * Start or pause autoscroll
      */
+    private var playRecorded = false
+
+    /** Count this opening once, either after 30 seconds or when autoscroll starts. */
+    private fun recordPlay() {
+        if (playRecorded) return
+        val id = source.value?.tab?.tabId ?: return
+        playRecorded = true
+        viewModelScope.launch(ioDispatcher) { localData.insert(PlayHistory(tabId = id, playedAt = clock.now().toEpochMilliseconds())) }
+    }
+
+    /** Save tags both beside the song and back to a local file when it has one. */
+    fun onTagsChange(tags: List<String>) {
+        val id = source.value?.tab?.tabId ?: return
+        val normalized = com.gbros.tabslite.utilities.parseTags(tags.joinToString(","))
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                writeLocalTags(id, normalized)
+                localData.upsert((localData.getTabLocalData(id) ?: com.gbros.tabslite.data.tab.TabLocalData(id)).copy(tags = normalized.joinToString(", ")))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
+            }
+        }
+    }
+
     fun onAutoscrollButtonClick() {
         val starting = screen.value.autoscroll.paused
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !starting)) }
         if (starting) {
+            recordPlay()
             autoscrollUsed = true
             UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value)
         }
@@ -2297,6 +2352,12 @@ class TabViewModel(
         // load the tab content from the database (or the internet if no cached database value)
         load()
 
+        viewModelScope.launch {
+            source.map { it?.tab?.takeIf { tab -> tab.content.isNotBlank() }?.tabId }.filterNotNull().first()
+            delay(PLAYED_AFTER_MS)
+            recordPlay()
+        }
+
         // Restore the saved speed first, falling back to tempo and then the last-used global speed.
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -2611,6 +2672,7 @@ private const val OPEN_ON_TV_ATTEMPTS = 10
 private const val OPEN_ON_TV_WAIT_MS = 3_000L
 
 /** How long a TV that's already running gets to say what it shows, before it's asked to open a tab */
+private const val PLAYED_AFTER_MS = 30_000L
 private const val TV_STATE_WAIT_MS = 1_000L
 
 /** How much of the screen the page buttons of the remote scroll, leaving some of the last page in view */

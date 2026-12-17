@@ -10,4 +10,6 @@ enum class HomePage(val metricName: String) {
     Favorites("favorites"),
     Popular("popular"),
     Playlists("playlists"),
+    LocalFiles("local-files"),
+    Tonight("tonight"),
 }

@@ -145,6 +145,12 @@ class TestHomeScreen internal constructor(
     /**
      * Create a new, empty playlist from the Playlists tab
      */
+    fun sortLocalFiles(sortBy: SortBy) = viewModel.sortLocalFiles(sortBy)
+
+    fun toggleTag(tag: String) = viewModel.toggleTagFilter(tag)
+
+    fun saveTonight(title: String) = viewModel.saveTonightAsPlaylist(title)
+
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
 
     /**

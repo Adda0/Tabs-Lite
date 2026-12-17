@@ -22,7 +22,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Person
@@ -63,6 +66,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.LocalRequestedHomePage
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.isStorageFull
@@ -118,6 +122,7 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToAdvancedSettings: () -> Unit,
     /** Shows a tab beside the lists on a wide window */
     tabPane: TabPane? = null,
+    onPageHandled: () -> Unit = {},
 ) {
     composable<HomeRoute> {
         val context = LocalContext.current
@@ -130,9 +135,10 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage, feedback = app.feedback, documents = app.documents, localData = app.database.localDataAccess())
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val requestedPage = LocalRequestedHomePage.current
         LaunchedEffect(viewModel) {
             // once the saved songs have been read, the app's start is done
             viewModel.state.first { !it.favorites.isLoading }
@@ -142,6 +148,9 @@ fun NavGraphBuilder.homeScreen(
             HomeActions(
                 onSortFavorites = viewModel::sortFavorites,
                 onSortPopular = viewModel::sortPopular,
+                onSortLocalFiles = viewModel::sortLocalFiles,
+                onToggleTag = viewModel::toggleTagFilter,
+                onSaveTonight = viewModel::saveTonightAsPlaylist,
                 onSortPlaylists = viewModel::sortPlaylists,
                 onSearchPlaylists = viewModel::searchPlaylists,
                 onCreatePlaylist = viewModel::createPlaylist,
@@ -168,6 +177,8 @@ fun NavGraphBuilder.homeScreen(
         TabListDetail(tabPane, listWidth = LIST_PANE_WIDTH + NAVIGATION_RAIL_WIDTH) { openTab ->
             HomeScreen(
                 state = state,
+                requestedPage = requestedPage,
+                onPageHandled = onPageHandled,
                 searchBar = searchBar,
                 actions = actions,
                 selectionActions = selectionActions,
@@ -192,6 +203,9 @@ fun NavGraphBuilder.homeScreen(
 class HomeActions(
     val onSortFavorites: (SortBy) -> Unit = {},
     val onSortPopular: (SortBy) -> Unit = {},
+    val onSortLocalFiles: (SortBy) -> Unit = {},
+    val onToggleTag: (String) -> Unit = {},
+    val onSaveTonight: (String) -> Unit = {},
     val onSortPlaylists: (PlaylistsSortBy) -> Unit = {},
     val onSearchPlaylists: (query: String) -> Unit = {},
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
@@ -224,6 +238,8 @@ class HomeNavigation(
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    requestedPage: HomePage? = null,
+    onPageHandled: () -> Unit = {},
     searchBar: TabsSearchBarState,
     actions: HomeActions,
     selectionActions: SongSelectionActions,
@@ -231,6 +247,12 @@ fun HomeScreen(
 ) {
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
+    LaunchedEffect(requestedPage) {
+        if (requestedPage != null) {
+            currentPage = requestedPage
+            onPageHandled()
+        }
+    }
     var showMenu by remember { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
@@ -353,6 +375,8 @@ private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: Home
         HomePage.Favorites -> SortByDropdown(state.favorites.sortBy, SortBy.entries, { it.label() }, actions.onSortFavorites)
         HomePage.Popular -> SortByDropdown(state.popular.sortBy, SortBy.entries, { it.label() }, actions.onSortPopular)
         HomePage.Playlists -> SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists)
+        HomePage.LocalFiles -> SortByDropdown(state.localFiles.sortBy, SortBy.entries, { it.label() }, actions.onSortLocalFiles)
+        HomePage.Tonight -> SortByDropdown(state.tonight.sortBy, listOf(SortBy.LastPlayed), { it.label() }, {})
     }
 }
 
@@ -376,6 +400,9 @@ private fun HomePageContent(
             onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
+            tags = state.availableTags,
+            selectedTags = state.selectedTags,
+            onToggleTag = actions.onToggleTag,
         )
 
         HomePage.Popular -> SongListView(
@@ -385,6 +412,9 @@ private fun HomePageContent(
             onNavigateToTab = { navigation.toTab(it, TabSource.POPULAR) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
+            tags = state.availableTags,
+            selectedTags = state.selectedTags,
+            onToggleTag = actions.onToggleTag,
         )
 
         HomePage.Playlists -> PlaylistListView(
@@ -397,6 +427,8 @@ private fun HomePageContent(
             onCreatePlaylist = actions.onCreatePlaylist,
             onNavigateToPlaylist = navigation.toPlaylist
         )
+        HomePage.LocalFiles -> LocalFilesHomePage(state, tonight = false, onNavigateToTab = { navigation.toTab(it, TabSource.PLAYLIST) }, onToggleTag = actions.onToggleTag, onSaveTonight = actions.onSaveTonight)
+        HomePage.Tonight -> LocalFilesHomePage(state, tonight = true, onNavigateToTab = { navigation.toTab(it, TabSource.PLAYLIST) }, onToggleTag = actions.onToggleTag, onSaveTonight = actions.onSaveTonight)
     }
 }
 
@@ -480,6 +512,7 @@ private fun HomePhoneLayout(
         }
     }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(initialPage) { pagerState.scrollToPage(initialPage.ordinal) }
 
     val content = @Composable {
         Column(modifier = if (windowSize.isShortAndWide) Modifier.fillMaxWidth(0.4f) else Modifier) {
@@ -571,6 +604,8 @@ private fun HomePage.navigationItem() = when (this) {
         ImageVector.vectorResource(R.drawable.ic_playlist_play_light),
         ImageVector.vectorResource(R.drawable.ic_playlist_play)
     )
+    HomePage.LocalFiles -> HomeNavigationItem(stringResource(R.string.title_local_files_page), Icons.Outlined.Folder, Icons.Filled.Folder)
+    HomePage.Tonight -> HomeNavigationItem(stringResource(R.string.title_tonight_page), Icons.Outlined.History, Icons.Filled.History)
 }
 
 /**
