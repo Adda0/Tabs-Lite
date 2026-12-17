@@ -50,6 +50,7 @@ fun ChordFollowMicrophone(
     onMicrophonePermissionResult: (granted: Boolean) -> Unit,
     startListening: () -> Unit,
     stopListening: () -> Unit,
+    capo: Int = 0,
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(context.hasMicrophonePermission()) }
@@ -85,8 +86,8 @@ fun ChordFollowMicrophone(
         }
     }
 
-    // listen only while the screen is resumed; restart when the chords change (e.g. transposing)
-    LifecycleResumeEffect(wantsMicrophone, granted, sequence) {
+    // Listen only while resumed; restart when the chords or their sounding key change.
+    LifecycleResumeEffect(wantsMicrophone, granted, sequence to capo) {
         val hasPermission = context.hasMicrophonePermission()
         if (hasPermission) context.onMicrophonePermissionGranted()
         if (returningFromSettings) {

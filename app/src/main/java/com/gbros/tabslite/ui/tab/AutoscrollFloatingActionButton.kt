@@ -29,12 +29,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -137,6 +139,7 @@ fun AutoscrollFloatingActionButton(
     onModeChange: (AutoscrollMode) -> Unit = {},
     runningOpacity: Float = 0.5f,
     revealed: Boolean = false,
+    onResetClick: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val buttonIsTouched by interactionSource.collectIsPressedAsState()
@@ -226,6 +229,12 @@ fun AutoscrollFloatingActionButton(
 
             if (!paused && canFollowChords) {
                 AutoscrollModeToggle(mode = mode, followStatus = followStatus, onModeChange = onModeChange)
+            }
+
+            if (onResetClick != null) {
+                SmallFloatingActionButton(onClick = onResetClick) {
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.autoscroll_reset_accessibility_text))
+                }
             }
 
             FloatingActionButton(

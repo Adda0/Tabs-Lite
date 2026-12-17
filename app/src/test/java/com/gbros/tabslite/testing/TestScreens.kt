@@ -9,6 +9,8 @@ import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.CapoSuggestion
+import com.gbros.tabslite.data.tab.FavoriteKey
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.TabViewMode
@@ -647,6 +649,14 @@ class TestTabScreen internal constructor(
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
 
+    fun transposeDown() = viewModel.onTransposeDownClick()
+    fun resetPlayingKey() = viewModel.onTransposeResetClick()
+    fun stepCapo(up: Boolean, keepKey: Boolean) = viewModel.onCapoStep(up, keepKey)
+    fun toggleFavoriteKey() = viewModel.onToggleFavoriteKey()
+    fun selectFavoriteKey(key: FavoriteKey) = viewModel.onSelectFavoriteKey(key)
+    fun selectOriginalKey() = viewModel.onTransposeToOriginalClick()
+    fun selectCapoSuggestion(suggestion: CapoSuggestion) = viewModel.onCapoSuggestionClick(suggestion)
+
     /**
      * Check or uncheck "Use flats" in the three-dot menu
      */
@@ -685,6 +695,13 @@ class TestTabScreen internal constructor(
      * Press the autoscroll play/pause button
      */
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
+
+    fun resetAutoscroll() = viewModel.onAutoscrollResetClick()
+
+    fun setAutoscrollSpeed(position: Float) {
+        viewModel.onAutoscrollSliderValueChange(position)
+        viewModel.onAutoscrollSliderValueChangeFinished()
+    }
 
     /**
      * Leave the screen, e.g. by switching to another app

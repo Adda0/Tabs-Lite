@@ -43,6 +43,28 @@ interface LocalDataAccess {
     @Query("UPDATE tab_local_data SET column_count_set = 0 WHERE column_count_set = 1")
     suspend fun clearColumnCountChoices()
 
+    @Query("UPDATE tab_local_data SET default_transpose = COALESCE(:transpose, default_transpose), current_capo = COALESCE(:capo, current_capo) WHERE tab_id = :tabId")
+    suspend fun updatePlayingKey(tabId: String, transpose: Int?, capo: Int?)
+
+    @Query("UPDATE playlist_entry SET transpose = :transpose WHERE tab_id = :tabId")
+    suspend fun updateAllEntriesTransposition(tabId: String, transpose: Int)
+
+    @Transaction
+    suspend fun setPlayingKey(tabId: String, transpose: Int?, capo: Int?, updatePlaylistEntries: Boolean) {
+        insertIfMissing(TabLocalData(tabId))
+        updatePlayingKey(tabId, transpose, capo)
+        if (transpose != null && updatePlaylistEntries) updateAllEntriesTransposition(tabId, transpose)
+    }
+
+    @Query("UPDATE tab_local_data SET favorite_transposes = :keys, favorite_transpose = :best WHERE tab_id = :tabId")
+    suspend fun updateFavoriteKeys(tabId: String, keys: String, best: Int?)
+
+    @Transaction
+    suspend fun setFavoriteKeys(tabId: String, keys: String, best: Int?) {
+        insertIfMissing(TabLocalData(tabId))
+        updateFavoriteKeys(tabId, keys, best)
+    }
+
     @Query("DELETE FROM tab_local_data WHERE tab_id = :tabId")
     suspend fun deleteTabLocalData(tabId: String)
 

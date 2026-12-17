@@ -41,3 +41,9 @@ fun autoscrollDelayMs(sliderPosition: Float): Float? {
     return MIN_AUTOSCROLL_DELAY_MS +
         (MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) * distanceFromFastest.pow(AUTOSCROLL_CURVE_EXPONENT)
 }
+
+internal fun autoscrollPositionForDelay(delayMs: Float): Float {
+    val distance = ((delayMs - MIN_AUTOSCROLL_DELAY_MS) / (MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS)).coerceIn(0f, 1f)
+    // At exactly zero the slider stops, rather than scrolling at its slowest speed.
+    return (1f - distance.pow(1f / AUTOSCROLL_CURVE_EXPONENT)).coerceAtLeast(0.000001f)
+}

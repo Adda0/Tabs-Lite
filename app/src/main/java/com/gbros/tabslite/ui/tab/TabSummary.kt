@@ -66,6 +66,7 @@ fun TabSummary(
      * Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing
      */
     belowVersions: (@Composable (Modifier) -> Unit)? = null,
+    soundingKey: String = "",
 ) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -92,7 +93,8 @@ fun TabSummary(
                 text = listOfNotNull(
                     difficulty.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_difficulty, it) },
                     tuning.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_tuning, it) },
-                    capo.takeIf { it > 0 }?.let { stringResource(R.string.tab_capo, capoText(it)) },
+                    if (soundingKey.isNotBlank()) stringResource(R.string.tab_capo, stringResource(R.string.tab_capo_sounds_in, capoText(capo), soundingKey))
+                    else capo.takeIf { it > 0 }?.let { stringResource(R.string.tab_capo, capoText(it)) },
                     key.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_key, it) },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,

@@ -108,6 +108,8 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.gbros.tabslite.data.tab.CapoSuggestion
+import com.gbros.tabslite.data.tab.FavoriteKey
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFileFormat
@@ -372,6 +374,7 @@ private fun TabDestination(
         smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat(),
     )
 
+    val density = LocalDensity.current
     val viewModel = viewModel {
         TabViewModel(
             tabId = tabId,
@@ -390,6 +393,7 @@ private fun TabDestination(
             cast = app.cast,
             savedState = savedStateHandleIfKept(),
             localData = app.database.localDataAccess(),
+            tempoLineHeightPx = { with(density) { it.sp.toPx() } * 2.4f },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -413,6 +417,7 @@ private fun TabDestination(
         // only called once the permission is granted
         startListening = { @SuppressLint("MissingPermission") viewModel.startListening() },
         stopListening = viewModel::stopListening,
+        capo = state.playingKey.capo,
     )
 
     fun navigateToEntry(id: Int?) {
@@ -488,6 +493,11 @@ private fun TabDestination(
             onTransposeUpClick = viewModel::onTransposeUpClick,
             onTransposeDownClick = viewModel::onTransposeDownClick,
             onTransposeResetClick = viewModel::onTransposeResetClick,
+            onCapoStep = viewModel::onCapoStep,
+            onToggleFavoriteKey = { viewModel.onToggleFavoriteKey() },
+            onSelectFavoriteKey = { viewModel.onSelectFavoriteKey(it) },
+            onSelectOriginalKey = viewModel::onTransposeToOriginalClick,
+            onSelectCapoSuggestion = viewModel::onCapoSuggestionClick,
             onTextClick = viewModel::onChordClick,
             onZoom = viewModel::onZoom,
             onZoomFinished = viewModel::onZoomFinished,
@@ -495,6 +505,7 @@ private fun TabDestination(
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
             onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
+            onAutoscrollResetClick = viewModel::onAutoscrollResetClick,
             onReload = viewModel::onReload,
             onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
             onAddPlaylistDialogPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
@@ -657,6 +668,12 @@ fun TabScreen(
      * header is up from there.
      */
     startAtContent: Boolean = false,
+    onCapoStep: (up: Boolean, keepKey: Boolean) -> Unit = { _, _ -> },
+    onToggleFavoriteKey: () -> Unit = {},
+    onSelectFavoriteKey: (FavoriteKey) -> Unit = {},
+    onSelectOriginalKey: () -> Unit = {},
+    onSelectCapoSuggestion: (CapoSuggestion) -> Unit = {},
+    onAutoscrollResetClick: (() -> Unit)? = null,
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
     LaunchedEffect(state.isTabDeleted) {
@@ -752,6 +769,15 @@ fun TabScreen(
     val useColumns = columnCount > 1
     val lastColumn = key(tab?.tabId, columnCount) { rememberScrollState() }
     val columnAutoscroll = remember(tab?.tabId, columnCount) { MultiColumnAutoscroll() }
+    var lastReset by remember { mutableStateOf(state.autoscroll.resetCount) }
+    LaunchedEffect(state.autoscroll.resetCount) {
+        if (lastReset != state.autoscroll.resetCount) {
+            columnAutoscroll.fixedColumnsProgress = 0f
+            lastColumn.scrollTo(0)
+            scrollState.scrollToItem(0)
+            lastReset = state.autoscroll.resetCount
+        }
+    }
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
@@ -1055,8 +1081,11 @@ fun TabScreen(
                 TabSummary(
                     difficulty = tab?.difficulty.orEmpty(),
                     tuning = tab?.tuning.orEmpty(),
-                    capo = tab?.capo ?: 0,
-                    key = tab?.tonalityName.orEmpty(),
+                    capo = state.playingKey.capo,
+                    key = state.playingKey.writtenKey,
+                    soundingKey = state.playingKey.writtenKey.takeIf { hasChords && it.isNotBlank() }?.let {
+                        shownKey(it, state.transpose + state.playingKey.capo, state.chords.useFlats, state.chords.chordNotation)
+                    }.orEmpty(),
                     version = tab?.version ?: 0,
                     songVersions = state.songVersions,
                     onNavigateToTabById = onNavigateToTabByTabId,
@@ -1080,10 +1109,18 @@ fun TabScreen(
 
                 if (hasChords) {
                     TabTransposeSection(
-                        currentTransposition = state.transpose,
+                        transpose = state.transpose,
+                        playingKey = state.playingKey,
+                        useFlats = state.chords.useFlats,
+                        notation = state.chords.chordNotation,
                         onTransposeResetClick = onTransposeResetClick,
                         onTransposeUpClick = onTransposeUpClick,
-                        onTransposeDownClick = onTransposeDownClick
+                        onTransposeDownClick = onTransposeDownClick,
+                        onCapoStep = onCapoStep,
+                        onToggleFavoriteKey = onToggleFavoriteKey,
+                        onSelectFavoriteKey = onSelectFavoriteKey,
+                        onSelectOriginal = onSelectOriginalKey,
+                        onSelectSuggestion = onSelectCapoSuggestion,
                     )
                 }
             }
@@ -1298,6 +1335,7 @@ fun TabScreen(
         onModeChange = onAutoscrollModeChange,
         runningOpacity = state.autoscroll.buttonOpacity,
         revealed = revealList || revealColumn,
+        onResetClick = onAutoscrollResetClick,
     )
 
     if (showFeedbackSheet) {

@@ -366,6 +366,26 @@
     <string name="tab_transpose_decrease">Transpose down</string>
     <string name="tab_transpose_increase">Transpose up</string>
     <string name="tab_transpose_reset">Reset transposition</string>
+    <string name="tab_transpose_status">Sounds in: %1$s · chords %2$s · capo %3$d</string>
+    <string name="tab_transpose_chords">Chords: %s</string>
+    <string name="tab_transpose_capo">Capo: %d</string>
+    <string name="tab_transpose_capo_keep_key">Capo, same key</string>
+    <string name="tab_chords_down_accessibility_text">Chords down</string>
+    <string name="tab_chords_up_accessibility_text">Chords up</string>
+    <string name="tab_capo_down_accessibility_text">Capo down</string>
+    <string name="tab_capo_up_accessibility_text">Capo up</string>
+    <string name="tab_capo_keep_key_down_accessibility_text">Capo down, same key</string>
+    <string name="tab_capo_keep_key_up_accessibility_text">Capo up, same key</string>
+    <string name="tab_capo_sounds_in">%1$s, sounds in %2$s</string>
+    <string name="tab_transpose_original">Original: %s</string>
+    <string name="tab_transpose_favorite_add">Add to favorite keys</string>
+    <string name="tab_transpose_favorite_remove">Remove from favorite keys</string>
+    <string name="tab_transpose_favorite_best">Best favorite key</string>
+    <string name="tab_capo_suggestion">%1$s (%2$s)</string>
+    <string name="tab_capo_suggestions_difficulty_easy">Easy</string>
+    <string name="tab_capo_suggestions_difficulty_medium">Medium</string>
+    <string name="tab_capo_suggestions_difficulty_hard">Hard</string>
+    <string name="autoscroll_reset_accessibility_text">Restart from the top</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>

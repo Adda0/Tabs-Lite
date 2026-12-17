@@ -25,6 +25,7 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
+import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
@@ -375,6 +376,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun refreshPopular() {
         TestScope(dispatcher).launch { playlists.refreshTopTabs() }
+        settle()
+    }
+
+    fun storeSongHeaders(data: TabLocalData) {
+        TestScope(dispatcher).launch { database.localDataAccess().upsert(data) }
         settle()
     }
 
