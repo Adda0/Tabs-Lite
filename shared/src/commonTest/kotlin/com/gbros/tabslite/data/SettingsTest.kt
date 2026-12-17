@@ -44,6 +44,14 @@ class SettingsTest {
     }
 
     @Test
+    fun legacyColumnDefaultsAreReadAlongsideNumericCounts() {
+        for ((value, count) in listOf("true" to 2, "false" to 1, "4" to 4, "0" to 1, "other" to 1)) {
+            assertEquals(count, Settings.fromPreferences(mapOf("TWO_COLUMN_VIEW_DEFAULT" to value)).columnCountDefault)
+        }
+        assertEquals(1, Settings.fromPreferences(emptyMap()).columnCountDefault)
+    }
+
+    @Test
     fun storedValuesAreRead() {
         val settings = Settings.fromPreferences(mapOf(
             Preference.FAVORITES_SORT to "ArtistName",

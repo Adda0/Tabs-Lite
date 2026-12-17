@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLocalData
@@ -26,6 +27,21 @@ interface LocalDataAccess {
 
     @Upsert
     suspend fun upsertAll(data: List<TabLocalData>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfMissing(data: TabLocalData)
+
+    @Query("UPDATE tab_local_data SET column_count = :count, column_count_set = 1 WHERE tab_id = :tabId")
+    suspend fun updateColumnCount(tabId: String, count: Int)
+
+    @Transaction
+    suspend fun setColumnCount(tabId: String, count: Int) {
+        insertIfMissing(TabLocalData(tabId))
+        updateColumnCount(tabId, count.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT))
+    }
+
+    @Query("UPDATE tab_local_data SET column_count_set = 0 WHERE column_count_set = 1")
+    suspend fun clearColumnCountChoices()
 
     @Query("DELETE FROM tab_local_data WHERE tab_id = :tabId")
     suspend fun deleteTabLocalData(tabId: String)

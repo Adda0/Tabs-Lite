@@ -69,6 +69,7 @@ class IosViewModels(private val app: AppContainer) {
         pdfWriter = app.tabPdfWriter,
         openedWithInvite = openedWithInvite,
         cast = app.cast,
+        localData = app.database.localDataAccess(),
     )
 
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)
@@ -100,7 +101,7 @@ class IosViewModels(private val app: AppContainer) {
 
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.database.localDataAccess())
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
@@ -60,6 +61,7 @@ data class AdvancedSettingsUiState(
      * How chord and note names are shown
      */
     val chordNotation: ChordNotation = Settings().chordNotation,
+    val columnCountDefault: Int = Settings().columnCountDefault,
 ) {
     /**
      * Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner)
@@ -74,6 +76,7 @@ data class AdvancedSettingsUiState(
 class AdvancedSettingsViewModel(
     private val settings: SettingsRepository,
     private val account: AccountRepository,
+    private val localData: LocalDataAccess,
 ) : ViewModel() {
     val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus) { settings, isPlus ->
         AdvancedSettingsUiState(
@@ -82,11 +85,11 @@ class AdvancedSettingsViewModel(
             // Tabs Lite Pro settings, shown as the defaults without Pro
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
-            // the page turner is a Tabs Lite Pro setting, so it shows as off without Pro
-            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            pageTurnerMode = if (!account.proAvailable || isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
             chordNotation = settings.chordNotation,
+            columnCountDefault = settings.columnCountDefault,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(
         isPlus = account.localFirst,
@@ -123,15 +126,22 @@ class AdvancedSettingsViewModel(
     }
 
     /**
-     * Set what a page turner / foot pedal press does on the tab screen, a Tabs Lite Pro setting
-     * (ignored without Pro)
+     * Set what a page turner / foot pedal press does on the tab screen.
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
-        if (!account.isPlus.value) return
+        if (account.proAvailable && !account.isPlus.value) return
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
     fun setChordNotation(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
+    }
+
+    fun setColumnCountDefault(count: Int) {
+        viewModelScope.launch { settings.setColumnCountDefault(count) }
+    }
+
+    fun resetSongColumnCounts() {
+        viewModelScope.launch { localData.clearColumnCountChoices() }
     }
 }

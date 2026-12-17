@@ -504,7 +504,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account, database.localDataAccess()))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -588,6 +588,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 openedFrom = from,
                 cast = cast,
                 savedState = savedState,
+                localData = database.localDataAccess(),
             )
         )
         return TestTabScreen(viewModel, documents).also {

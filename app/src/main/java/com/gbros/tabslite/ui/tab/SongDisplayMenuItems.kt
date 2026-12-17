@@ -26,9 +26,14 @@ internal fun SongDisplayMenuItems(
     onViewModeSelected: (TabViewMode) -> Unit,
     onExpandReferencesToggled: (Boolean) -> Unit,
     onChordHintsToggled: (Boolean) -> Unit,
+    layout: TabLayoutUiState,
+    onHeaderDiagramsToggled: (Boolean) -> Unit,
+    onBlankLinesHiddenToggled: (Boolean) -> Unit,
 ) {
     DisplayToggle(R.string.tab_expand_section_references, expandReferences, onExpandReferencesToggled)
     DisplayToggle(R.string.tab_chord_hints, chordHints, onChordHintsToggled)
+    DisplayToggle(R.string.tab_header_diagrams, layout.headerDiagramsShown, onHeaderDiagramsToggled)
+    DisplayToggle(R.string.tab_hide_blank_lines, layout.blankLinesHidden, onBlankLinesHiddenToggled)
     HorizontalDivider()
     for (mode in TabViewMode.entries) {
         val isSelected = mode == viewMode

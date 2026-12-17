@@ -350,6 +350,22 @@
     <string name="tab_view_mode_normal" translation_description="Tab menu choice: show the song as written, lyrics with chords">Chords and lyrics</string>
     <string name="tab_view_mode_lyrics_only" translation_description="Tab menu choice: show only the lyrics, for singing">Lyrics only</string>
     <string name="tab_view_mode_chord_map" translation_description="Tab menu choice: show one line per section with the chords it is played with">Chord map</string>
+    <string name="app_setting_column_count_default">Default number of columns</string>
+    <string name="app_setting_reset_song_column_counts">Reset per-song columns</string>
+    <string name="app_setting_reset_song_column_counts_confirm">Forget the number of columns chosen for each song, so all songs use the default? Your songs and playlists are not affected.</string>
+    <string name="column_count_decrease_accessibility_text">Fewer columns</string>
+    <string name="column_count_increase_accessibility_text">More columns</string>
+    <string name="column_count_value_accessibility_text">Columns: %1$d</string>
+    <string name="tab_text_size_value">%1$d sp</string>
+    <string name="tab_text_size_decrease_accessibility_text">Decrease text size</string>
+    <string name="tab_text_size_increase_accessibility_text">Increase text size</string>
+    <string name="tab_hide_details_accessibility_text">Hide song details</string>
+    <string name="tab_show_details_accessibility_text">Show song details</string>
+    <string name="tab_header_diagrams">Rhythm and chord diagrams</string>
+    <string name="tab_hide_blank_lines">Hide empty lines</string>
+    <string name="tab_transpose_decrease">Transpose down</string>
+    <string name="tab_transpose_increase">Transpose up</string>
+    <string name="tab_transpose_reset">Reset transposition</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>

@@ -25,6 +25,7 @@ internal object TabMarkupSyntax {
 
     /** Two line breaks with only spaces between them */
     private val BLANK_LINE = Regex("\\n[ \\t\\r]*\\n")
+    private val LEADING_BLANK_LINES = Regex("^(?:[ \\t]*\\r?\\n)+")
 
     private val SECTION_HEADER = Regex("^\\s*\\[([^\\[\\]]+)]\\s*$")
 
@@ -60,7 +61,7 @@ internal object TabMarkupSyntax {
         var blankLineBefore = false
 
         fun add(raw: String, inTab: Boolean) {
-            val text = if (inTab) trimTabBlock(raw) else raw.trim()
+            val text = if (inTab) trimTabBlock(raw) else raw.trimEnd().replace(LEADING_BLANK_LINES, "")
             if (text.isEmpty()) {
                 blankLineBefore = blankLineBefore || hasBlankLine(raw)
                 return

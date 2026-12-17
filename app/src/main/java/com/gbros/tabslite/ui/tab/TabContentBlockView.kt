@@ -115,19 +115,18 @@ private fun BlockView(
     val selectedContentFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_regular).toFontFamily() else null }
 
     Column(modifier = modifier) {
-        val spacerSize = if (block.tab && !block.spaceBefore) 4.dp else 24.dp
-        Spacer(modifier = Modifier.height(spacerSize))
+        if (block.spaceBefore) Spacer(modifier = Modifier.height(24.dp))
 
         ChordAnnotatedText(
-            modifier = modifier,
+            modifier = Modifier,
             content = block.content,
             textStyle = TextStyle(
                 fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
                 fontFamily = selectedContentFontFamily,
                 color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = if (block.tab) 2.8.em else 1.5.em, // double spaced for tabs, normal for non-tab content
+                lineHeight = if (block.tab && block.content.chords.isNotEmpty()) 2.5.em else 1.5.em,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
-                baselineShift = if (block.tab) BaselineShift(.15f) else BaselineShift(0f)
+                baselineShift = if (block.tab) BaselineShift(.15f) else null,
             ),
             notation = notation,
             softWrap = true,
@@ -188,7 +187,7 @@ private fun MonospaceBlockView(
         }
 
         Column {
-            Spacer(modifier = Modifier.height(if (block.spaceBefore) 24.dp else 8.dp))
+            if (block.spaceBefore) Spacer(modifier = Modifier.height(24.dp))
 
             Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ChordAnnotatedText(
@@ -199,7 +198,7 @@ private fun MonospaceBlockView(
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = if (hasChords) 2.8.em else TextUnit.Unspecified,
                         lineHeightStyle = if (hasChords) LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None) else null,
-                        baselineShift = if (hasChords) BaselineShift(.15f) else null
+                        baselineShift = if (hasChords) BaselineShift(.15f) else null,
                     ),
                     notation = notation,
                     softWrap = false,
@@ -341,8 +340,7 @@ private fun MeasureScope.placeChordButtons(
                 val chordButton = chordButtons[i]
                 val boundingBox = boundingBoxes[i]
                 val inline = chordAnnotations[i].inline
-                val y = if (inline) boundingBox.bottom.toInt() - chordButton.height
-                        else boundingBox.top.toInt() + (chordButton.height.toDouble() * 0.25).toInt()
+                val y = if (inline) boundingBox.bottom.toInt() - chordButton.height else boundingBox.top.toInt()
                 chordButton.placeRelative(xs[i], y)
             }
         }

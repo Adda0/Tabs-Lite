@@ -25,14 +25,14 @@ fun TabPlaylistNavigation(modifier: Modifier = Modifier, title: String, nextSong
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp)
+                .padding(vertical = 2.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier
-                        .padding(all = 6.dp)
+                        .padding(all = 4.dp)
                         .weight(1f)
                 )
                 IconButton(enabled = previousSongButtonEnabled, onClick = onPreviousSongClick) {

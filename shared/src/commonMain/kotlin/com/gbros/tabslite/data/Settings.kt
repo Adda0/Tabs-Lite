@@ -104,6 +104,10 @@ data class Settings(
     val expandSectionReferences: Boolean = true,
     val chordHints: Boolean = false,
     val tabViewMode: TabViewMode = TabViewMode.Normal,
+    val columnCountDefault: Int = Preference.DEFAULT_COLUMN_COUNT,
+    val hideTabDetails: Boolean = false,
+    val headerDiagrams: Boolean = false,
+    val hideBlankLines: Boolean = false,
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
@@ -177,8 +181,16 @@ data class Settings(
                 expandSectionReferences = values[Preference.EXPAND_SECTION_REFERENCES]?.toBooleanStrictOrNull() ?: defaults.expandSectionReferences,
                 chordHints = values[Preference.CHORD_HINTS]?.toBooleanStrictOrNull() ?: defaults.chordHints,
                 tabViewMode = values[Preference.TAB_VIEW_MODE].toEnumOr(defaults.tabViewMode),
+                columnCountDefault = parseColumnCount(values[Preference.COLUMN_COUNT_DEFAULT]),
+                hideTabDetails = values[Preference.HIDE_TAB_DETAILS]?.toBooleanStrictOrNull() ?: defaults.hideTabDetails,
+                headerDiagrams = values[Preference.HEADER_DIAGRAMS]?.toBooleanStrictOrNull() ?: defaults.headerDiagrams,
+                hideBlankLines = values[Preference.HIDE_BLANK_LINES]?.toBooleanStrictOrNull() ?: defaults.hideBlankLines,
             )
         }
+
+        private fun parseColumnCount(value: String?): Int =
+            value?.toIntOrNull()?.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT)
+                ?: if (value.equals("true", ignoreCase = true)) 2 else Preference.DEFAULT_COLUMN_COUNT
 
         /**
          * The known tunings in a JSON map of instrument name to tuning notes; unknown instruments
@@ -263,6 +275,11 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setExpandSectionReferences(expand: Boolean) = save(Preference.EXPAND_SECTION_REFERENCES, expand.toString())
     suspend fun setChordHints(show: Boolean) = save(Preference.CHORD_HINTS, show.toString())
     suspend fun setTabViewMode(mode: TabViewMode) = save(Preference.TAB_VIEW_MODE, mode.name)
+    suspend fun setColumnCountDefault(count: Int) =
+        save(Preference.COLUMN_COUNT_DEFAULT, count.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT).toString())
+    suspend fun setHideTabDetails(hide: Boolean) = save(Preference.HIDE_TAB_DETAILS, hide.toString())
+    suspend fun setHeaderDiagrams(show: Boolean) = save(Preference.HEADER_DIAGRAMS, show.toString())
+    suspend fun setHideBlankLines(hide: Boolean) = save(Preference.HIDE_BLANK_LINES, hide.toString())
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =

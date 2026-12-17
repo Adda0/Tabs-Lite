@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -266,12 +267,12 @@ private val TABLET_SLIDER_LENGTH = 320.dp
  * [enabled]. Scrolling done by the app (autoscroll, following chords) doesn't count.
  */
 @Composable
-fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): Boolean {
+internal fun rememberRevealOnManualScroll(interactionSource: InteractionSource, scrollState: ScrollableState, enabled: Boolean): Boolean {
     var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(scrollState, enabled) {
+    LaunchedEffect(interactionSource, scrollState, enabled) {
         revealed = false
         if (!enabled) return@LaunchedEffect
-        scrollState.interactionSource.interactions
+        interactionSource.interactions
             .filterIsInstance<DragInteraction>()
             .collectLatest { interaction ->
                 when (interaction) {

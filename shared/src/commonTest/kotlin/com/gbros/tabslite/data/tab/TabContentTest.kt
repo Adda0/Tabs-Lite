@@ -80,6 +80,20 @@ class TabContentTest {
     }
 
     @Test
+    fun indentedTextAfterAChordLineContinuesWithoutAParagraphGap() {
+        val content = "[tab]{ch:G}1. First line[/tab]\r\n   its continuation\r\n\r\n[tab]{ch:C}Second verse[/tab]"
+        assertEquals(
+            listOf("1. First line" to false, "   its continuation" to false, "Second verse" to true),
+            paragraphs(content),
+        )
+    }
+
+    @Test
+    fun indentationInFirstTabLineIsKeptAfterLeadingBlankLines() {
+        assertEquals(listOf("  line" to false), paragraphs("[tab]\n \n  line[/tab]"))
+    }
+
+    @Test
     fun textOutsideTabBlocksIsNeverMonospace() {
         val content = "e|-----0-----|\nB|-----1-----|"
         assertEquals(listOf(Triple(content, false, false)), blocks(content))

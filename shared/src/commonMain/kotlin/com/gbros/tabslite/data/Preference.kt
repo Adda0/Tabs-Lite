@@ -62,6 +62,11 @@ data class Preference(
         const val EXPAND_SECTION_REFERENCES: String = "EXPAND_SECTION_REFERENCES"
         const val CHORD_HINTS: String = "CHORD_HINTS"
         const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
+        const val DEFAULT_COLUMN_COUNT = 1
+        const val COLUMN_COUNT_DEFAULT = "TWO_COLUMN_VIEW_DEFAULT"
+        const val HIDE_TAB_DETAILS = "HIDE_TAB_DETAILS"
+        const val HEADER_DIAGRAMS = "HEADER_DIAGRAMS"
+        const val HIDE_BLANK_LINES = "HIDE_BLANK_LINES"
 
         /**
          * The [PageTurnerMode]: what a Bluetooth page turner or foot pedal press does on the tab

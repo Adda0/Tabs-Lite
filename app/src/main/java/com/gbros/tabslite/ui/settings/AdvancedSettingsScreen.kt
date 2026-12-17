@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -58,6 +59,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.tab.ColumnCountStepper
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
@@ -88,7 +90,9 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
+        val viewModel = viewModel {
+            AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.database.localDataAccess())
+        }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val context = LocalContext.current
@@ -103,6 +107,8 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
             onChordNotationChange = viewModel::setChordNotation,
+            onColumnCountDefaultChange = viewModel::setColumnCountDefault,
+            onResetSongColumnCounts = viewModel::resetSongColumnCounts,
         )
     }
 }
@@ -124,6 +130,8 @@ fun AdvancedSettingsScreen(
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
+    onColumnCountDefaultChange: (Int) -> Unit = {},
+    onResetSongColumnCounts: () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -144,6 +152,7 @@ fun AdvancedSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             ThemeSetting(theme = state.appTheme, onThemeChange = onAppThemeChange)
+            ColumnDefaults(state.columnCountDefault, onColumnCountDefaultChange, onResetSongColumnCounts)
             if (hasMicrophone) {
                 SmartScrollSetting(
                     mode = state.autoscrollMode,
@@ -169,14 +178,15 @@ fun AdvancedSettingsScreen(
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
-                PageTurnerSetting(
-                    mode = state.pageTurnerMode,
-                    isPro = state.isPlus,
-                    onModeChange = onPageTurnerModeChange,
-                    onNavigateToAccount = onNavigateToAccount,
-                    modifier = Modifier.padding(top = 24.dp)
-                )
             }
+            PageTurnerSetting(
+                mode = state.pageTurnerMode,
+                isPro = state.isPlus,
+                proAvailable = state.proAvailable,
+                onModeChange = onPageTurnerModeChange,
+                onNavigateToAccount = onNavigateToAccount,
+                modifier = Modifier.padding(top = 24.dp)
+            )
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,
@@ -184,6 +194,34 @@ fun AdvancedSettingsScreen(
             )
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
+    }
+}
+
+@Composable
+private fun ColumnDefaults(count: Int, onChange: (Int) -> Unit, onReset: () -> Unit) {
+    var confirmReset by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
+        Text(stringResource(R.string.app_setting_column_count_default), modifier = Modifier.weight(1f))
+        ColumnCountStepper(count, onChange)
+    }
+    TextButton(onClick = { confirmReset = true }) {
+        Text(stringResource(R.string.app_setting_reset_song_column_counts))
+    }
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            text = { Text(stringResource(R.string.app_setting_reset_song_column_counts_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { confirmReset = false; onReset() }) {
+                    Text(stringResource(R.string.app_setting_reset_song_column_counts))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) {
+                    Text(stringResource(R.string.generic_action_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -339,17 +377,21 @@ private fun ChordNotationSetting(
 private fun PageTurnerSetting(
     mode: PageTurnerMode,
     isPro: Boolean,
+    proAvailable: Boolean,
     onModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        ProSettingHeader(
-            title = stringResource(id = R.string.page_turner_selection_title),
-            description = stringResource(id = R.string.page_turner_setting_description),
-            isPro = isPro,
-        )
-        // without Pro the dropdown shows Off, and opens to show the modes, marked Pro and disabled
+        val enabled = !proAvailable || isPro
+        val title = stringResource(R.string.page_turner_selection_title)
+        val description = stringResource(R.string.page_turner_setting_description)
+        if (proAvailable) {
+            ProSettingHeader(title = title, description = description, isPro = isPro)
+        } else {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodyMedium)
+        }
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
             expanded = expanded,
@@ -357,7 +399,7 @@ private fun PageTurnerSetting(
             modifier = Modifier.padding(top = 8.dp)
         ) {
             TextField(
-                value = stringResource(id = (if (isPro) mode else PageTurnerMode.Off).labelResId()),
+                value = stringResource(mode.labelResId()),
                 onValueChange = {},
                 readOnly = true,
                 singleLine = true,
@@ -367,8 +409,7 @@ private fun PageTurnerSetting(
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 PageTurnerMode.entries.forEach { option ->
-                    // Off is what free accounts have, so only the other modes need Pro
-                    val locked = !isPro && option != PageTurnerMode.Off
+                    val locked = !enabled && option != PageTurnerMode.Off
                     DropdownMenuItem(
                         text = { Text(stringResource(id = option.labelResId())) },
                         onClick = {
@@ -383,7 +424,7 @@ private fun PageTurnerSetting(
                 }
             }
         }
-        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
+        if (proAvailable) GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }
 

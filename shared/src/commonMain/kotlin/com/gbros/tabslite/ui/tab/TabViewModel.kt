@@ -21,6 +21,7 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
@@ -100,8 +101,9 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 // font size constraints, measured in sp
-private const val MIN_FONT_SIZE_SP = 6f
-private const val MAX_FONT_SIZE_SP = 42f
+const val MIN_FONT_SIZE_SP = 6f
+const val MAX_FONT_SIZE_SP = 42f
+private const val TEXT_SIZE_STEP_SP = 2f
 
 /**
  * Tabs with fewer chords than this aren't worth following along with
@@ -552,6 +554,7 @@ data class TabUiState(
     val sectionReferencesExpanded: Boolean = Settings().expandSectionReferences,
     val chordHintsShown: Boolean = Settings().chordHints,
     val tabViewMode: TabViewMode = Settings().tabViewMode,
+    val layout: TabLayoutUiState = TabLayoutUiState(),
 ) {
     /**
      * Whether the screen should be listening to the microphone: chord following is on and playing
@@ -646,6 +649,7 @@ class TabViewModel(
      * can be gone when the screen comes back (Popular replaces its entries at every launch)
      */
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val localData: LocalDataAccess,
 ) : ViewModel() {
 
     //#region state
@@ -799,6 +803,7 @@ class TabViewModel(
      * Makes the transposition writes run one at a time, so the last one saves the latest value
      */
     private val transposeWrites = Mutex()
+    private val fontSizeWrites = Mutex()
 
     /**
      * The displayed tab, ready for rendering or export
@@ -818,6 +823,7 @@ class TabViewModel(
         val expandReferences: Boolean,
         val chordHints: Boolean,
         val viewMode: TabViewMode,
+        val hideBlankLines: Boolean,
     )
 
     private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
@@ -833,6 +839,7 @@ class TabViewModel(
                 expandReferences = settings.expandSectionReferences,
                 chordHints = settings.chordHints,
                 viewMode = settings.tabViewMode,
+                hideBlankLines = settings.hideBlankLines,
             )
         }.distinctUntilChanged(),
     ) { source, localTranspose, style ->
@@ -843,7 +850,8 @@ class TabViewModel(
         val displayed = displayedContent(content, expandReferences = style.expandReferences, chordHints = style.chordHints)
         val transposedText = TabContent.transpose(displayed, transpose, style.useFlats)
         val simplified = style.simplify?.let { TabContent.simplify(transposedText, it) } ?: transposedText
-        val text = style.viewMode.apply(simplified)
+        val shown = style.viewMode.apply(simplified)
+        val text = if (style.hideBlankLines) shown.lineSequence().filterNot { it.isBlank() }.joinToString("\n") else shown
         TransposedContent(text, TabContent(text, style.notation), style.notation)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -1065,10 +1073,10 @@ class TabViewModel(
     private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
-            // the button opacity, hiding the system bars and the page turner are Tabs Lite Pro settings
+            // the button opacity and hiding the navigation bar are Tabs Lite Pro settings
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
-            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            pageTurnerMode = if (!account.proAvailable || isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
             playlists = allPlaylists,
@@ -1179,10 +1187,26 @@ class TabViewModel(
         }
     }
 
-    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone) { base, remote, copy ->
+    private val storedLayout = source.map { it?.tab?.tabId ?: tabId }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null) else localData.observeTabLocalData(id)
+    }
+
+    private val layoutPart = combine(settings.settings, storedLayout) { settings, local ->
+        TabLayoutUiState(
+            columnCount = local?.takeIf { it.columnCountSet }?.columnCount?.coerceAtLeast(1) ?: settings.columnCountDefault,
+            detailsHidden = settings.hideTabDetails,
+            headerDiagramsShown = settings.headerDiagrams,
+            blankLinesHidden = settings.hideBlankLines,
+            tempo = local?.tempo.orEmpty(),
+            rhythm = local?.rhythm.orEmpty(),
+        )
+    }.distinctUntilChanged()
+
+    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, layoutPart) { base, remote, copy, layout ->
         base.copy(
             isCopyFromPhone = copy != null && base.tab == copy,
             cast = TabCastUiState(available = account.accountsAvailable && cast?.available == true && base.chords.isPlus, remote = remote),
+            layout = layout,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, localFirst = account.localFirst))
 
@@ -1935,14 +1959,26 @@ class TabViewModel(
         screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
     }
 
+    fun onTextSizeStep(increase: Boolean) {
+        val current = screen.value.fontSizeSp
+        val delta = if (increase) TEXT_SIZE_STEP_SP else -TEXT_SIZE_STEP_SP
+        val next = (current + delta).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
+        if (next == current) return
+        userAdjustedZoom = true
+        screen.update { it.copy(fontSizeSp = next) }
+        onZoomFinished()
+    }
+
     /**
      * Called when the user finishes a pinch-zoom gesture. The zoom level is saved for this tab here
      * rather than in [onZoom] to prevent too many database calls.
      */
     fun onZoomFinished() {
         val fontSize = screen.value.fontSizeSp
-        viewModelScope.launch(ioDispatcher) {
-            resolveTabId()?.let { id -> tabs.saveFontSize(id, fontSize) }
+        viewModelScope.launch {
+            fontSizeWrites.withLock {
+                withContext(ioDispatcher) { resolveTabId()?.let { id -> tabs.saveFontSize(id, fontSize) } }
+            }
         }
         UsageMetrics.tabZoomFinished(currentDisplayState())
     }
@@ -2003,6 +2039,24 @@ class TabViewModel(
 
     fun onTabViewModeSelected(mode: TabViewMode) {
         viewModelScope.launch { settings.setTabViewMode(mode) }
+    }
+
+    fun onColumnCountChange(count: Int) {
+        viewModelScope.launch {
+            resolveTabId()?.let { localData.setColumnCount(it, count) }
+        }
+    }
+
+    fun onDetailsHiddenToggled(hide: Boolean) {
+        viewModelScope.launch { settings.setHideTabDetails(hide) }
+    }
+
+    fun onHeaderDiagramsToggled(show: Boolean) {
+        viewModelScope.launch { settings.setHeaderDiagrams(show) }
+    }
+
+    fun onBlankLinesHiddenToggled(hide: Boolean) {
+        viewModelScope.launch { settings.setHideBlankLines(hide) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {

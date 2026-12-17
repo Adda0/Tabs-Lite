@@ -88,31 +88,18 @@ fun TabSummary(
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                // left out when they aren't known
-                if (difficulty.isNotBlank()) {
-                    Text(
-                        text = stringResource(id = R.string.tab_difficulty, difficulty),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                if (tuning.isNotBlank()) {
-                    Text(
-                        text = stringResource(id = R.string.tab_tuning, tuning),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Text(
-                    text = stringResource(id = R.string.tab_capo, capoText(capo)),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = stringResource(id = R.string.tab_key, key),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            Text(
+                text = listOfNotNull(
+                    difficulty.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_difficulty, it) },
+                    tuning.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_tuning, it) },
+                    capo.takeIf { it > 0 }?.let { stringResource(R.string.tab_capo, capoText(it)) },
+                    key.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_key, it) },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
             Column(modifier = Modifier
-                .width(200.dp)
+                .width(160.dp)
                 .padding(start = 8.dp)) {
                 // versions dropdown to switch versions of this song
                 ExposedDropdownMenuBox(
@@ -121,7 +108,7 @@ fun TabSummary(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextField(
-                        value = "Version $version",
+                        value = stringResource(R.string.tab_version_number, version),
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },

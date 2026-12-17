@@ -8,23 +8,24 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Hide the status and navigation bars while [hidden] is true and this is in the composition. A
- * swipe in from the edge of the screen shows them for a moment.
+ * Hide the system bars (or just the status bar) while [hidden] is true. A swipe from the edge
+ * shows them for a moment.
  */
 @Composable
-fun HideSystemBars(hidden: Boolean) {
+fun HideSystemBars(hidden: Boolean, statusOnly: Boolean = false) {
     val view = LocalView.current
-    DisposableEffect(view, hidden) {
+    DisposableEffect(view, hidden, statusOnly) {
         val window = view.context.findActivity()?.window
         if (!hidden || window == null) return@DisposableEffect onDispose { }
 
         val controller = WindowCompat.getInsetsController(window, view)
         val previousBehavior = controller.systemBarsBehavior
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        val bars = if (statusOnly) WindowInsetsCompat.Type.statusBars() else WindowInsetsCompat.Type.systemBars()
+        controller.hide(bars)
 
         onDispose {
-            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.show(bars)
             controller.systemBarsBehavior = previousBehavior
         }
     }

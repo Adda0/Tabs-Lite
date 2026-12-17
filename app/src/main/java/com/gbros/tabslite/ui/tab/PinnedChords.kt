@@ -459,7 +459,7 @@ private fun ChordCard(
  * Individual piano chord chip, showing the chord's root position on a small keyboard
  */
 @Composable
-private fun PianoChordChip(
+internal fun PianoChordChip(
     voicing: PianoChordVoicing,
     title: String,
     modifier: Modifier = Modifier,
@@ -479,7 +479,7 @@ private fun PianoChordChip(
  * Individual chord diagram chip
  */
 @Composable
-private fun ChordDiagramChip(
+internal fun ChordDiagramChip(
     chord: ChordVariation,
     title: String,
     modifier: Modifier = Modifier,
