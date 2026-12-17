@@ -117,6 +117,15 @@ android {
     }
 }
 
+// This fork builds only the foss edition: the full flavor (Firebase, Google sign-in, Play Billing,
+// Cast, Sentry) stays defined so upstream's files and build script merge cleanly, but none of its
+// variants exist, so nothing compiles, resolves or runs it.
+androidComponents {
+    beforeVariants { variant ->
+        if (variant.flavorName == "full") variant.enable = false
+    }
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)

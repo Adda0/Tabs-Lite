@@ -27,15 +27,14 @@ jobs:
             tasks: spotlessCheck
             artifact: ""
             gradle-cache: read
-          # Both editions (product flavors): full (Google Play) and foss (F-Droid, GitHub Releases)
+          # Only the foss edition: this fork disables the full flavor's variants (app/build.gradle.kts)
           - name: lint
-            tasks: lintFullDebug lintFossDebug
+            tasks: lintFossDebug
             artifact: app/build/reports/lint-results-*Debug.*
             gradle-cache: read
           - name: test
-            # the scenario tests run in both, each with its flavor's application and resources. :shared's
-            # tests are named too, so they don't depend on its aliases of the app's task names.
-            tasks: :shared:testAndroidHostTest testFullDebugUnitTest testFossDebugUnitTest
+            # :shared's tests are named too, so they don't depend on its aliases of the app's task names.
+            tasks: :shared:testAndroidHostTest testFossDebugUnitTest
             artifact: |
               app/build/reports/tests
               shared/build/reports/tests
