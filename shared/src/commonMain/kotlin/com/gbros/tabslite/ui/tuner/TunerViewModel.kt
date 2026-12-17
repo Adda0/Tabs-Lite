@@ -137,7 +137,7 @@ class TunerViewModel(
             notation = settings.chordNotation,
             isPlus = isPlus,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, Config())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Config(isPlus = account.localFirst))
 
     private val live = MutableStateFlow(Live())
 
@@ -157,7 +157,7 @@ class TunerViewModel(
             proAvailable = proAvailable,
             microphoneError = live.microphoneError,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(isPlus = account.localFirst, proAvailable = proAvailable))
 
     private val tracker = PitchTracker()
     private val tonePlayer = ReferenceTonePlayer(audioOutput, audioDispatcher)

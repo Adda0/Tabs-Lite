@@ -87,13 +87,14 @@ class ForkMigrationTest {
     fun perSongChoicesAndSongFileHeadersMoveOutOfTheTabsTable() = runBlocking {
         savedVersion29 {
             execSQL(
-                "INSERT INTO tabs (id, song_name, recommended, content, two_column_view, two_column_view_set, text_size_sp, " +
+                "INSERT INTO tabs (id, song_name, recommended, content, tab_access_type, two_column_view, two_column_view_set, text_size_sp, " +
                     "default_transpose, favorite_transpose, favorite_transposes, current_capo, original_transpose, tempo, rhythm, " +
-                    "autoscroll_slider, tags, language, song_description) VALUES ('local-1', 'Song', '[]', '{ch:Am}', 3, 1, 18.5, " +
+                    "autoscroll_slider, tags, language, song_description) VALUES ('local-1', 'Song', '[]', '{ch:Am}', 'local_edit', 3, 1, 18.5, " +
                     "2, -1, '-1@2,3', 2, 5, '3/4', 'D DU', 0.25, 'folk,camp', 'cz', 'An old one')"
             )
             // a song with nothing of its own keeps no row
             execSQL("INSERT INTO tabs (id, song_name, recommended, two_column_view) VALUES ('7567-2', 'Other', '[]', 1)")
+            execSQL("INSERT INTO tabs (id, song_name, tab_access_type, tuning, difficulty, content, two_column_view) VALUES ('local-file-2', 'Local', 'local_file', 'D A D G A D', 'intermediate', '{ch:D}', 1)")
             // the fork's Local Files playlist (-3), below upstream's special playlists
             execSQL("INSERT INTO playlist VALUES (-3, 0, 'Local Files', 1, 1, '')")
             execSQL("INSERT INTO playlist_entry VALUES (1, -3, 'local-1', NULL, NULL, 5, 0)")
@@ -122,6 +123,28 @@ class ForkMigrationTest {
         assertNull(db.dataAccess().getTabSettings("7567-2"))
 
         assertEquals("{ch:Am}", db.dataAccess().getTabInstance("local-1").content)
+        assertEquals("E A D G B E", db.dataAccess().getTabInstance("local-1").tuning)
+        assertEquals("novice", db.dataAccess().getTabInstance("local-1").difficulty)
+        assertEquals("E A D G B E", db.dataAccess().getTabInstance("7567-2").tuning)
+        assertEquals("D A D G A D", db.dataAccess().getTabInstance("local-file-2").tuning)
+        assertEquals("intermediate", db.dataAccess().getTabInstance("local-file-2").difficulty)
         assertEquals(listOf(1), db.dataAccess().getAllEntriesInPlaylist(-3).map { it.entryId })
+    }
+
+    @Test
+    fun authoredTabsFromTheOldEditorAreStillEditableAndNotCleared() = runBlocking {
+        val tabId = "b3f42c5f-45d7-4a0d-9c2a-0f47bf35f936"
+        savedVersion29 {
+            execSQL("INSERT INTO tabs (id, song_name, status, recommended, content) VALUES (?, 'Old Song', 'approved', '[]', '{ch:C}Hello')", arrayOf(tabId))
+            execSQL("INSERT INTO tabs (id, song_name, status, recommended, content) VALUES ('7567-2', 'Cached', 'approved', '[]', '{ch:G}Hello')")
+        }
+
+        val dao = open().dataAccess()
+        assertEquals(1, dao.clearContentOfTabsNotInPlaylists(emptyList()))
+        val tab = dao.getTabInstance(tabId)
+        assertEquals("{ch:C}Hello", tab.content)
+        assertEquals("E A D G B E", tab.tuning)
+        assertEquals(true, tab.isEditableBy(LocalAccountAuth.UID))
+        assertEquals("", dao.getTabInstance("7567-2").content)
     }
 }

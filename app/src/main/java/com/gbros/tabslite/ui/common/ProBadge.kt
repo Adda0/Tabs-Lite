@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -31,6 +32,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
  */
 @Composable
 fun ProBadge(isPlus: Boolean, modifier: Modifier = Modifier) {
+    if (!EditionServices.edition.accountsAvailable) return
     val description = stringResource(id = if (isPlus) R.string.plus_badge_unlocked_description else R.string.plus_setting_locked)
     Surface(
         shape = RoundedCornerShape(8.dp),

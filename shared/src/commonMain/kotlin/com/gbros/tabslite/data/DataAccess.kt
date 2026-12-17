@@ -99,7 +99,10 @@ interface DataAccess {
     )
     fun getTabsBySongId(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>>
 
-    @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == '${Tab.STATUS_APPROVED}')")
+    @Query(
+        "SELECT * FROM tabs WHERE (song_name = :songName AND (:allowPending OR status == '${Tab.STATUS_APPROVED}')) " +
+            "OR (song_name = :songName COLLATE NOCASE AND tab_access_type = '${Tab.LOCAL_AUTHOR_ACCESS_TYPE}')"
+    )
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
 
     @Upsert
@@ -115,12 +118,16 @@ interface DataAccess {
     suspend fun insertTabsIfMissing(tabs: List<Tab>)
 
     /**
-     * Forget the downloaded content of every tab that isn't in a playlist (Favorites and Popular
-     * included), except [keepTabIds]. The rest of each tab stays, as search results store it.
+     * Forget downloaded content not in a playlist (Favorites and Popular included), except
+     * [keepTabIds]. Device-owned content isn't a download and must not be discarded.
      *
      * @return how many tabs' content was forgotten
      */
-    @Query("UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds)")
+    @Query(
+        "UPDATE tabs SET content = '' WHERE content != '' " +
+            "AND tab_access_type NOT IN ('${Tab.LOCAL_AUTHOR_ACCESS_TYPE}', 'local_edit', 'local_file') " +
+            "AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds)"
+    )
     suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
 
     /**

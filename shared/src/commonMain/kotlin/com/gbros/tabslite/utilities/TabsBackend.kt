@@ -32,14 +32,9 @@ enum class OwnTabStatus(val serverName: String) {
 }
 
 /**
- * Everything the app fetches from or sends to the network. Each edition and platform has its
- * implementation ([com.gbros.tabslite.data.firebase.BridgedTabsBackend] in the full edition on Android
- * and iOS, and
- * [com.gbros.tabslite.data.proxy.ProxyTabsBackend] in the foss edition); tests use an in-memory
- * fake.
- *
- * Methods only fetch or send: none of them write to the local database. Callers decide what to
- * store.
+ * The sources for tabs and related data. Network implementations leave persistence to the
+ * repositories; the Android FOSS backend keeps device-owned writes in Room and delegates
+ * public reads to the proxy.
  */
 interface TabsBackend {
     /**

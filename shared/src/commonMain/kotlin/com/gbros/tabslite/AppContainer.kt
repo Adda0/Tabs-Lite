@@ -84,6 +84,7 @@ open class AppContainer(
     val storageFull: Boolean = false,
     private val castTransport: CastTransport = NoCastTransport,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
+    localFirst: Boolean = false,
 ) {
     private val dataAccess: DataAccess get() = database.dataAccess()
 
@@ -127,6 +128,7 @@ open class AppContainer(
             functions = accountFunctions,
             purchases = purchases(appScope),
             accountsAvailable = edition.accountsAvailable,
+            localFirst = localFirst,
         )
     }
 
@@ -200,7 +202,7 @@ open class AppContainer(
      */
     protected open fun startWork() {
         account.start()
-        playlists.start(sync = !storageFull)
+        playlists.start(sync = edition.accountsAvailable && !storageFull)
         appScope.launch {
             account.isPlus.first { it }
             castTransport.start()

@@ -166,14 +166,14 @@ private fun ReviewTabContent(
             }
         }
 
-        if (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion) {
+        if (!state.localFirst && (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion)) {
             KeepPrivateSwitch(keepPrivate = state.keepPrivate, onChange = onKeepPrivateChange)
         }
 
-        RightsNotice()
+        if (!state.localFirst) RightsNotice()
 
         if (!state.isSignedIn) {
-            SignInToSubmitCard(onSignIn = onSignIn)
+            if (!state.localFirst) SignInToSubmitCard(onSignIn = onSignIn)
         } else {
             val submitting = state.submissionStatus is LoadingState.Loading
             Button(
@@ -189,7 +189,7 @@ private fun ReviewTabContent(
                             id = when {
                                 isFix -> R.string.action_submit_fix
                                 state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
-                                state.keepPrivate -> R.string.action_save_private_tab
+                                state.keepPrivate && !state.localFirst -> R.string.action_save_private_tab
                                 else -> R.string.action_create_tab
                             }
                         )

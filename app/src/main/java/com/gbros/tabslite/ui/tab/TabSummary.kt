@@ -140,7 +140,7 @@ fun TabSummary(
                                     ) {
                                         Text(stringResource(R.string.tab_version_number, selectionOption.version))
                                         // versions only some people can see, or that aren't approved yet
-                                        if (selectionOption.isPrivate || selectionOption.status == Tab.STATUS_PENDING) {
+                                        if (!selectionOption.isDeviceOnly && (selectionOption.isPrivate || selectionOption.status == Tab.STATUS_PENDING)) {
                                             Icon(
                                                 imageVector = if (selectionOption.isPrivate) Icons.Default.Lock else Icons.Default.HourglassTop,
                                                 contentDescription = stringResource(if (selectionOption.isPrivate) R.string.label_private_tab else R.string.label_tab_under_review),

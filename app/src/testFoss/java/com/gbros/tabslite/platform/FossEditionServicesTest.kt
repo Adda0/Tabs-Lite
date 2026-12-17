@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.Edition
-import com.gbros.tabslite.data.NoAccountAuth
+import com.gbros.tabslite.data.LocalAccountAuth
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
@@ -28,7 +28,7 @@ class FossEditionServicesTest {
         assertEquals(Edition.FOSS, EditionServices.edition)
         assertTrue(EditionServices.backend is ProxyTabsBackend)
         assertTrue(EditionServices.remotePlaylists() is ProxyRemotePlaylistStore)
-        assertSame(NoAccountAuth, EditionServices.auth(context))
+        assertSame(LocalAccountAuth, EditionServices.auth(context))
         assertSame(NoEntitlements, EditionServices.entitlements())
     }
 

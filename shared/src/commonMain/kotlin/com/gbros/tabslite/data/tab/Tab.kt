@@ -70,6 +70,12 @@ data class Tab(
      */
     val isPrivate: Boolean get() = status == STATUS_PRIVATE
 
+    val isDeviceOnly: Boolean
+        get() = when (tabAccessType) {
+            LOCAL_AUTHOR_ACCESS_TYPE, "local_file", "local_edit" -> true
+            else -> false
+        }
+
     /**
      * Whether this private tab is shared with someone other than its author
      */
@@ -136,6 +142,9 @@ data class Tab(
 
         /** The status of a tab taken down for legal reasons, which only its signed-in author can see */
         const val STATUS_TAKEDOWN = "takedown"
+
+        /** The tab's content is saved here, not downloaded. */
+        const val LOCAL_AUTHOR_ACCESS_TYPE = "local_author"
 
         private val converters = Converters()
     }

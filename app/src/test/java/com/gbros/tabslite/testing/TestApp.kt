@@ -14,7 +14,8 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
-import com.gbros.tabslite.data.NoAccountAuth
+import com.gbros.tabslite.data.LocalAccountAuth
+import com.gbros.tabslite.data.LocalTabsBackend
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
@@ -55,6 +56,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -91,8 +93,8 @@ import kotlin.time.Instant
  * [settle] ([shown] settles first), so tests see the state once the app has caught up, without
  * sleeping or racing.
  *
- * @param edition the edition of the app. [Edition.FOSS] has no accounts: its account services are
- * the `No*` stand-ins (nobody is ever signed in or Pro), so [signIn] and the like do nothing for it.
+ * @param edition the edition of the app. In [Edition.FOSS], device-owned data uses Room while
+ * the fake server is still used for public data.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TestApp(val edition: Edition = Edition.FULL) : TestRule {
@@ -684,7 +686,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock)
+        val tabsBackend = if (edition == Edition.FOSS) LocalTabsBackend(backend, database, clock) else backend
+        tabs = TabRepository(dataAccess, tabsBackend, clock)
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,
@@ -702,12 +705,13 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             AccountRepository(
                 dataAccess = dataAccess,
                 scope = TestScope(dispatcher),
-                auth = NoAccountAuth,
+                auth = LocalAccountAuth,
                 googleSignIn = NoGoogleSignIn,
                 entitlements = NoEntitlements,
                 functions = NoAccountFunctions,
                 purchases = NoProPurchases,
                 accountsAvailable = false,
+                localFirst = true,
             )
         }
         account.start()
@@ -723,7 +727,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         backend.playlistIsLive = remotePlaylists::isLive
         remotePlaylists.now = { nowMs }
         remotePlaylists.isEntitled = accountServer::hasPro
-        startPlaylists()
+        startPlaylists(tabsBackend)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         usage = UsageReporter(
@@ -739,7 +743,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    private fun startPlaylists() {
+    private fun startPlaylists(backend: com.gbros.tabslite.utilities.TabsBackend = this.backend) {
         playlistScope = TestScope(dispatcher + Job())
         playlists = PlaylistRepository(database, backend, account, remotePlaylists, playlistScope, clock)
         playlists.startAccountWork()

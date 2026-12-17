@@ -1,15 +1,15 @@
 package com.gbros.tabslite.data
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLocalData
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Reads and writes the data only this device has about songs: [TabLocalData] and [PlayHistory].
- * Kept apart from [DataAccess] so upstream's DAO stays as upstream has it.
- */
+/** Reads and writes songs, tab settings and choices that only this device owns. */
 @Dao
 interface LocalDataAccess {
     @Query("SELECT * FROM tab_local_data WHERE tab_id = :tabId")
@@ -29,4 +29,46 @@ interface LocalDataAccess {
 
     @Query("DELETE FROM tab_local_data WHERE tab_id = :tabId")
     suspend fun deleteTabLocalData(tabId: String)
+
+    @Query("SELECT * FROM local_song WHERE song_id = :songId")
+    suspend fun getLocalSong(songId: String): LocalSong?
+
+    @Query("SELECT song_id FROM local_song WHERE song_name = :name COLLATE NOCASE AND artist_id = :artistId AND song_genre = :genre LIMIT 1")
+    suspend fun findLocalSong(name: String, artistId: String, genre: String): String?
+
+    @Insert
+    suspend fun insertLocalSong(song: LocalSong)
+
+    @Query("SELECT artist_id FROM local_song WHERE artist_name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findLocalArtist(name: String): String?
+
+    @Query("SELECT artist_id FROM tabs WHERE artist_name = :name COLLATE NOCASE AND artist_id != '' LIMIT 1")
+    suspend fun findStoredArtist(name: String): String?
+
+    @Query("SELECT * FROM tabs WHERE song_id = :songId LIMIT 1")
+    suspend fun getStoredSongTab(songId: String): Tab?
+
+    @Query("SELECT * FROM tabs WHERE song_name = :name COLLATE NOCASE AND tab_access_type = '${Tab.LOCAL_AUTHOR_ACCESS_TYPE}'")
+    suspend fun getAuthoredTabsBySongName(name: String): List<Tab>
+
+    @Query("SELECT * FROM tabs WHERE song_id = :songId AND tab_access_type = '${Tab.LOCAL_AUTHOR_ACCESS_TYPE}'")
+    suspend fun getAuthoredTabsBySongId(songId: String): List<Tab>
+
+    @Query("SELECT note FROM local_tab_personal_data WHERE tab_id = :tabId")
+    suspend fun getLocalNote(tabId: String): String?
+
+    @Query("SELECT stars FROM local_tab_personal_data WHERE tab_id = :tabId")
+    suspend fun getLocalRating(tabId: String): Int?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun ensurePersonalData(data: LocalTabPersonalData)
+
+    @Query("UPDATE local_tab_personal_data SET note = :note WHERE tab_id = :tabId")
+    suspend fun setLocalNote(tabId: String, note: String?)
+
+    @Query("UPDATE local_tab_personal_data SET stars = :stars WHERE tab_id = :tabId")
+    suspend fun setLocalRating(tabId: String, stars: Int)
+
+    @Query("DELETE FROM local_tab_personal_data WHERE tab_id = :tabId")
+    suspend fun deletePersonalData(tabId: String)
 }

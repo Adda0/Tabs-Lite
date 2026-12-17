@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.copySavedData
 import com.gbros.tabslite.data.getInstance
 import com.gbros.tabslite.data.inMemory
+import com.gbros.tabslite.data.LocalTabsBackend
 import com.gbros.tabslite.platform.AndroidTabPdfWriter
 import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
@@ -46,7 +47,7 @@ class AndroidAppContainer private constructor(
 ) : AppContainer(
     edition = EditionServices.edition,
     database = database,
-    backend = EditionServices.backend,
+    backend = if (EditionServices.edition == Edition.FOSS) LocalTabsBackend(EditionServices.backend, database) else EditionServices.backend,
     auth = EditionServices.auth(context),
     googleSignIn = EditionServices.googleSignIn(context),
     entitlements = EditionServices.entitlements(),
@@ -62,6 +63,7 @@ class AndroidAppContainer private constructor(
     newAudioOutput = { AudioTrackOutput() },
     compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
     storageFull = storageFull,
+    localFirst = EditionServices.edition == Edition.FOSS,
 ) {
     constructor(context: Context) : this(context, isStorageFull(context))
 

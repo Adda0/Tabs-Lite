@@ -1,4 +1,4 @@
-An open source guitar tablature application built for Android.  Over a million songs available using an existing popular tabs database. Built for speed and simplicity. The core app is free with no ads, and an optional Tabs Lite Pro subscription adds playlist sync, shared playlists, showing tabs on a TV (Google Cast), Bluetooth page turner / foot pedal support and priority support to your free account.
+An open-source guitar tablature app for Android with over a million available songs. The free software edition has no ads, accounts, or subscriptions. Page turner and foot pedal support, advanced autoscroll, tuner calibration, custom tunings, and chord customization are free. Create, import, and edit your own tabs, and keep personal notes and ratings on your device.
 
 # Download
 

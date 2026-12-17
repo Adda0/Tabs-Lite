@@ -118,20 +118,18 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             }
         }
     }
-    // Without accounts (the foss edition) there's no account screen, and tabs are created and
-    // edited on tabslite.com, so those routes aren't registered. The screens hide the buttons that
-    // would open them; navigation from one that doesn't only logs a warning.
     val app = LocalContext.current.appContainer
     val accounts = app.edition.accountsAvailable
+    val authoring = accounts || app.account.localFirst
     val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({ logNoAccounts("the account screen") })
     val navigateToCreateTab: (importUri: String?, songQuery: String?) -> Unit =
-        if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> logNoAccounts("create tab") })
+        if (authoring) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> logNoAccounts("create tab") })
     val navigateToNewVersion: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> logNoAccounts("new tab version") })
+        if (authoring) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> logNoAccounts("new tab version") })
     val navigateToSuggestFix: (String, String, String?) -> Unit =
         if (accounts) navController::navigateToSuggestTabFix else ({ _, _, _ -> logNoAccounts("suggest a fix") })
     val navigateToEditOwnTab: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
+        if (authoring) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
 
     if (accounts) {
         // a sign-in link opened on a device that didn't request it: the account screen asks for the
@@ -266,13 +264,14 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             tabPane = tabPane,
         )
 
-        // the account screen, and creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
             accountScreen(onNavigateBack = navController::popBackStack)
             tvApprovalScreen(
                 onNavigateBack = navController::popBackStack,
                 onNavigateToAccount = navigateToAccount,
             )
+        }
+        if (authoring) {
             createTabContentScreen(
                 onNavigateToTabByTabId = navController::navigateToCreatedTab,
                 onNavigateBack = navController::popBackStack,

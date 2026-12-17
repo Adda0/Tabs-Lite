@@ -71,6 +71,7 @@ class TabRepository(
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
         val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
+        if (stored?.isDeviceOnly == true) return stored
         val recheckAccess = stored != null && stored.isPrivate && !stored.isWrittenBy(viewerUid)
         if (stored != null && !forceDownload && !recheckAccess) {
             return if (stored.hasUnknownDetails) loadLatest(tabId, viewerUid) else stored
@@ -203,7 +204,7 @@ class TabRepository(
      */
     suspend fun rateTab(tab: Tab, stars: Int): RatingResult {
         val result = backend.rateTab(tab.tabId, stars)
-        dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
+        if (backend !is LocalTabsBackend) dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
         return result
     }
 
@@ -516,13 +517,16 @@ class TabRepository(
      * so to try again, send the tab with the ID [tab] was given, which doesn't add it twice.
      */
     suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab =
-        withWriteTimeout { backend.createTab(tab, isPrivate) }.also { dataAccess.upsert(it) }
+        withWriteTimeout { backend.createTab(tab, isPrivate) }.also {
+            if (backend !is LocalTabsBackend) dataAccess.upsert(it)
+        }
 
     /**
      * Change the signed-in user's own private or pending tab in place, and store the change
      */
     suspend fun updateOwnTab(update: TabEditRequestType) {
         withWriteTimeout { backend.updateOwnTab(update) }
+        if (backend is LocalTabsBackend) return
         val stored = dataAccess.getTabInstance(update.tab_id)
         dataAccess.upsert(
             stored.copy(
@@ -551,7 +555,7 @@ class TabRepository(
      */
     suspend fun deleteOwnTab(tab: Tab) {
         withWriteTimeout { backend.deleteOwnTab(tab.tabId) }
-        dataAccess.deleteTab(tab.tabId)
+        if (backend !is LocalTabsBackend) dataAccess.deleteTab(tab.tabId)
     }
 
     //#region sharing private tabs with people

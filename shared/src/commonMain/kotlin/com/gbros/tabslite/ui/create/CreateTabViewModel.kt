@@ -259,6 +259,7 @@ data class CreateTabUiState(
      * The song's name and artist couldn't be loaded; loading them can be tried again
      */
     val songLoadFailed: Boolean = false,
+    val localFirst: Boolean = false,
 ) {
     /**
      * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
@@ -629,8 +630,9 @@ class CreateTabViewModel(
             accountEmail = accountPart.user?.email,
             isPlus = accountPart.isPlus,
             userMessage = accountPart.userMessage,
+            localFirst = account.localFirst,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState(localFirst = account.localFirst))
 
     override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
@@ -780,9 +782,14 @@ class CreateTabViewModel(
         } catch (ex: Exception) {
             // best effort: the search results don't depend on this
             AppLog.w(TAG, "Couldn't fetch exact song name matches", ex)
+            if (account.localFirst) tabs.observeExactMatches(query, allowPending = true).first() else emptyList()
+        }
+        val found = try {
+            tabs.search(query, artistId = null, types = TabType.entries.toSet()).nextPage()
+        } catch (ex: TabsBackend.NoInternetException) {
+            if (!account.localFirst || exactMatches.isEmpty()) throw ex
             emptyList()
         }
-        val found = tabs.search(query, artistId = null, types = TabType.entries.toSet()).nextPage()
         return SongSearchResult.groupBySong(exactMatches + found).map { SongChoice(it.song.songId, it.song.songName, it.song.artistName) }
     }
 

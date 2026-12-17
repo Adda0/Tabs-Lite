@@ -52,6 +52,7 @@ fun TabStatusRow(
     onCancelReview: () -> Unit,
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
+    localOnly: Boolean = false,
 ) {
     val isPrivate = status == Tab.STATUS_PRIVATE
     // anyone can see a pending tab, so only its author is told it's waiting for review
@@ -65,7 +66,11 @@ fun TabStatusRow(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxWidth()
     ) {
-        TabStatusChip(isPrivate = isPrivate, onClick = { showInfo = true })
+        if (localOnly) {
+            TextButton(onClick = { showInfo = true }) { Text(stringResource(R.string.label_saved_on_device)) }
+        } else {
+            TabStatusChip(isPrivate = isPrivate, onClick = { showInfo = true })
+        }
         if (isPrivate && sharedWithCount > 0) {
             AssistChip(
                 onClick = {},
@@ -83,7 +88,7 @@ fun TabStatusRow(
         if (isOwnTab) {
             if (isChangingStatus) {
                 CircularProgressIndicator(modifier = Modifier.padding(start = 16.dp).size(18.dp), strokeWidth = 2.dp)
-            } else {
+            } else if (!localOnly) {
                 TextButton(
                     onClick = { if (isPrivate) confirmSubmit = true else onCancelReview() },
                     modifier = Modifier.padding(start = 8.dp)
@@ -103,6 +108,7 @@ fun TabStatusRow(
                     stringResource(
                         when {
                             !isPrivate -> R.string.message_tab_under_review_info
+                            localOnly -> R.string.message_local_tab_info
                             isOwnTab -> R.string.message_private_tab_info_own
                             else -> R.string.message_private_tab_info_shared
                         }
@@ -128,7 +134,7 @@ fun TabStatusRow(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.title_delete_tab)) },
-            text = { Text(stringResource(R.string.message_delete_tab)) },
+            text = { Text(stringResource(if (localOnly) R.string.message_delete_local_tab else R.string.message_delete_tab)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

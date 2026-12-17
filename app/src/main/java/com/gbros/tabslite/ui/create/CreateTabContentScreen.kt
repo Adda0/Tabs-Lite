@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextRange
@@ -65,12 +66,14 @@ import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.common.supportEmailUri
 import androidx.compose.material.icons.filled.Feedback
 import com.gbros.tabslite.ui.tab.TabContentBlockView
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.tryOpenUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -195,6 +198,8 @@ fun CreateTabContentScreen(
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
     var showReview by rememberSaveable { mutableStateOf(false) }
@@ -264,7 +269,13 @@ fun CreateTabContentScreen(
             AlertDialog(
                 onDismissRequest = openNewTab,
                 title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
-                text = { Text(stringResource(id = if (state.keepPrivate) R.string.message_private_tab_creation_success_description else R.string.message_tab_creation_success_description)) },
+                text = {
+                    Text(stringResource(when {
+                        state.localFirst -> R.string.message_local_tab_creation_success
+                        state.keepPrivate -> R.string.message_private_tab_creation_success_description
+                        else -> R.string.message_tab_creation_success_description
+                    }))
+                },
                 confirmButton = {
                     TextButton(onClick = openNewTab) {
                         Text(stringResource(id = R.string.action_navigate_to_new_tab))
@@ -326,7 +337,11 @@ fun CreateTabContentScreen(
             actions = {
                 IconButton(onClick = {
                     keyboardController?.hide()
-                    showFeedbackSheet = true
+                    if (state.localFirst) {
+                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
+                    } else {
+                        showFeedbackSheet = true
+                    }
                 }) {
                     Icon(Icons.Default.Feedback, contentDescription = stringResource(id = R.string.menu_action_send_feedback))
                 }
@@ -418,7 +433,7 @@ fun CreateTabContentScreen(
                     .readableWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(id = if (isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))
+                Text(stringResource(id = if (state.localFirst || isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))
             }
         }
     }
@@ -459,7 +474,7 @@ fun CreateTabContentScreen(
         )
     }
 
-    if (showFeedbackSheet) {
+    if (showFeedbackSheet && !state.localFirst) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
             defaultEmail = state.accountEmail,

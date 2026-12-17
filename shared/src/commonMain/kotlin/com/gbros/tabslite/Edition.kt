@@ -12,8 +12,9 @@ enum class Edition {
 
     /**
      * The free software build (F-Droid, GitHub Releases), with no Firebase, Google Play services,
-     * store billing or Sentry. It has no accounts, so no Pro features, ratings, notes, private tabs or
-     * playlist sharing; tabs are created and edited on tabslite.com, and feedback is sent by email.
+     * store billing or Sentry. It has no online accounts or playlist sharing with people. On
+     * Android its Pro features are free and notes, ratings and authored tabs are kept on-device.
+     * Feedback is sent by email.
      */
     FOSS,
     ;

@@ -94,7 +94,7 @@ internal fun Context.shareTabLink(title: String, shareUrl: String) {
 @Composable
 fun TabTopAppBar(isFavorite: Boolean,
                  title: String,
-                 shareUrl: String,
+                 shareUrl: String?,
                  /**
                   * Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
                   */
@@ -228,7 +228,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
             }
 
-            if (!isTv) {
+            if (!isTv && shareUrl != null) {
                 ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick)
             }
 

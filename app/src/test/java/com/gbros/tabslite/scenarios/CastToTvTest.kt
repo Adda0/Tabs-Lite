@@ -56,7 +56,7 @@ class CastToTvTest {
     @Test
     fun anEditionWithoutCastingHasNoButton() {
         val foss = TestApp(Edition.FOSS)
-        // the foss edition has no accounts, so no Pro either; the transport is what hides it
+        // Keeping Pro features on-device doesn't make a Cast transport available.
         assertFalse(foss.cast.available)
     }
 

@@ -474,6 +474,10 @@
     <string name="action_delete_tab" translation_description="Button that deletes the user's own private tab">Delete tab</string>
     <string name="title_delete_tab" translation_description="Title of the dialog asking the user to confirm deleting their private tab">Delete this tab?</string>
     <string name="message_delete_tab" translation_description="Asks the user to confirm deleting their own private tab">This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can\'t be undone.</string>
+    <string name="label_saved_on_device">Saved on this device</string>
+    <string name="message_local_tab_info">This tab is stored on this device and isn\'t uploaded.</string>
+    <string name="message_delete_local_tab">This deletes the tab from this device. It can\'t be undone.</string>
+    <string name="message_local_tab_creation_success">Your tab was saved on this device and added to your favorites.</string>
     <string name="message_private_tab_in_shared_playlist" translation_description="Shown when the user tries to add a private tab to a playlist that's shared with a link, or to share a playlist with a link that has a private tab in it">Private tabs can\'t go in a playlist shared with a link, since anyone with the link could see them.</string>
     <string name="action_add_new_version" translation_description="Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing">Add a new version</string>
     <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>

@@ -88,7 +88,10 @@ class AdvancedSettingsViewModel(
             proAvailable = account.proAvailable,
             chordNotation = settings.chordNotation,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(
+        isPlus = account.localFirst,
+        proAvailable = account.proAvailable,
+    ))
 
     fun setAppTheme(theme: ThemeSelection) {
         viewModelScope.launch { settings.setAppTheme(theme) }

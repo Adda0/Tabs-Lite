@@ -90,6 +90,7 @@ class PlaylistRepository(
      * watching which playlists it shares. Safe to call more than once.
      */
     fun startAccountWork(sync: Boolean = true) {
+        if (!account.accountsAvailable) return
         if (sync) syncer.start()
         sharing.start()
     }

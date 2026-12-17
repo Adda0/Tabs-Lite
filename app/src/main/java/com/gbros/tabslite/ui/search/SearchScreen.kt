@@ -221,7 +221,6 @@ fun SearchScreen(
             TabTypeFilter(selectedTypes = selectedTypes, onTypeToggled = onTypeToggled)
         }
 
-        // without accounts, tabs are written on the website
         val context = LocalContext.current
         val writeTab: (() -> Unit)? = onNavigateToCreateTab?.takeIf { state.query.isNotBlank() }?.let { navigate ->
             {
@@ -233,7 +232,10 @@ fun SearchScreen(
         val error = state.loadingState as? LoadingState.Error
         if (error != null && state.results.isEmpty()) {
             CenteredMessage {
-                SearchErrorCard(error = error, onRetry = onRetry)
+                Column {
+                    SearchErrorCard(error = error, onRetry = onRetry)
+                    if (state.localFirst) writeTab?.let { WriteTabRow(query = state.query, onClick = it) }
+                }
             }
         } else if (state.loadingState is LoadingState.Success && state.results.isEmpty()) {
             CenteredMessage {

@@ -100,7 +100,9 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
         }
         Column(horizontalAlignment = Alignment.End) {
             TabTypeBadge(text = song.tabType?.label() ?: song.type)
-            if (song.isPrivate || song.status == Tab.STATUS_PENDING) {
+            if (song.isDeviceOnly) {
+                Text(stringResource(R.string.label_saved_on_device), style = MaterialTheme.typography.labelSmall)
+            } else if (song.isPrivate || song.status == Tab.STATUS_PENDING) {
                 // a short badge, so these items are hardly taller than ones with a version; tapping
                 // it opens the song like tapping anywhere else on the item
                 TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).heightIn(min = 24.dp))

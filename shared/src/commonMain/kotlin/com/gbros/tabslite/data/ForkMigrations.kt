@@ -3,6 +3,7 @@ package com.gbros.tabslite.data
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import com.gbros.tabslite.data.tab.Tab
 
 /*
  * Database versions of this fork.
@@ -164,6 +165,11 @@ private class BridgeMigration(private val upstreamMigrations: List<Migration>) :
 
         connection.execSQL(TabLocalDataTable.CREATE)
         connection.execSQL(
+            "CREATE TABLE local_song (song_id TEXT PRIMARY KEY NOT NULL, song_name TEXT NOT NULL, " +
+                "artist_id TEXT NOT NULL, artist_name TEXT NOT NULL, song_genre TEXT NOT NULL)"
+        )
+        connection.execSQL("CREATE TABLE local_tab_personal_data (tab_id TEXT PRIMARY KEY NOT NULL, note TEXT, stars INTEGER)")
+        connection.execSQL(
             "INSERT INTO tab_local_data (tab_id, column_count, column_count_set, default_transpose, " +
                 "favorite_transpose, favorite_transposes, current_capo, original_transpose, tempo, rhythm, " +
                 "tags, language, song_description) " +
@@ -202,5 +208,13 @@ private class BridgeMigration(private val upstreamMigrations: List<Migration>) :
         connection.execSQL("INSERT INTO tabs_new ($columns) SELECT $columns FROM tabs")
         connection.execSQL("DROP TABLE tabs")
         connection.execSQL("ALTER TABLE tabs_new RENAME TO tabs")
+
+        // The old editor assigned UUIDv4 IDs to locally authored tabs, without an ownership flag.
+        connection.execSQL(
+            "UPDATE tabs SET tab_access_type = '${Tab.LOCAL_AUTHOR_ACCESS_TYPE}', status = '${Tab.STATUS_PRIVATE}', " +
+                "contributor_user_id = '${LocalAccountAuth.UID}', readers = '[\"${LocalAccountAuth.UID}\"]' " +
+                "WHERE status = '${Tab.STATUS_APPROVED}' AND tab_access_type = 'public' " +
+                "AND id GLOB '????????-????-4???-[89ab]???-????????????' AND id NOT GLOB '*[^0-9a-f-]*'"
+        )
     }
 }

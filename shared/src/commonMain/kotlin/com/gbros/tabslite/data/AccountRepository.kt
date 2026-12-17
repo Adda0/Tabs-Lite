@@ -56,12 +56,12 @@ class AccountRepository(
         val wait = time - clock.now()
         if (wait.isPositive()) delay(wait)
     },
+    val localFirst: Boolean = false,
 ) {
     /**
-     * Whether Tabs Lite Pro features are shown at all, locked or not
-     * ([com.gbros.tabslite.Edition.proAvailable])
+     * Whether the features offered by Tabs Lite Pro are available in this edition.
      */
-    val proAvailable: Boolean get() = accountsAvailable
+    val proAvailable: Boolean get() = accountsAvailable || localFirst
 
     private var initialized = false
 
@@ -192,7 +192,7 @@ class AccountRepository(
      */
     val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
 
-    private val _isPlus = MutableStateFlow(false)
+    private val _isPlus = MutableStateFlow(localFirst)
 
     /**
      * Whether the signed in account has an active Tabs Lite Pro subscription. Gate Pro features on
@@ -255,7 +255,7 @@ class AccountRepository(
                 if (user?.uid != _currentUser.value?.uid) {
                     // forget the previous account's Pro before anyone sees the new account
                     _entitlement.value = null
-                    _isPlus.value = false
+                    _isPlus.value = localFirst
                     entitlementLoaded.value = false
                     entitlementUid.value = user?.uid
                 }
@@ -325,7 +325,7 @@ class AccountRepository(
      * Whether the entitlement grants Pro now, as [isPlus]
      */
     private fun recheckPro() {
-        _isPlus.value = _entitlement.value?.grantsProAt(clock.now()) ?: false
+        _isPlus.value = _entitlement.value?.grantsProAt(clock.now()) ?: localFirst
     }
 
     /**

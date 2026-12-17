@@ -856,7 +856,7 @@ fun TabScreen(
                 title = titleBuilder.toString(),
                 allPlaylists = state.addToPlaylist.playlists,
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
-                shareUrl = TabLink.link(tab?.tabId.orEmpty()),
+                shareUrl = tab?.takeIf { state.canShareTab }?.let { TabLink.link(it.tabId) },
                 onShareClick = if (state.sharesPrivateTab) onSharePrivateTab else null,
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
@@ -907,7 +907,8 @@ fun TabScreen(
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true
                     } else {
-                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = tab?.let { "Tab: ${TabLink.link(it.tabId)}" }))
+                        val about = tab?.let { if (it.isDeviceOnly) it.songName else "Tab: ${TabLink.link(it.tabId)}" }
+                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = about))
                     }
                 },
                 showImport = state.showImport,
@@ -943,6 +944,7 @@ fun TabScreen(
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
                     onDelete = onDeleteTab,
+                    localOnly = state.localFirst && state.isOwnTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -1107,11 +1109,11 @@ fun TabScreen(
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
-            onSuggestFix = {
+            onSuggestFix = if (tab.isDeviceOnly || (state.localFirst && importUri != null)) null else ({
                 showEditChoice = false
                 val onWeb = state.suggestFixOnWebUrl
                 if (onWeb == null) onSuggestFixClick(tab.songId, tab.tabId, importUri) else context.openWebPage(onWeb)
-            },
+            }),
             onAddNewVersion = {
                 showEditChoice = false
                 val onWeb = state.newVersionOnWebUrl

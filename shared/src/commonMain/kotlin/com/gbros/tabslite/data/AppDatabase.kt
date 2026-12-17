@@ -30,7 +30,7 @@ const val DATABASE_NAME = "local-tabs-db"
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
  * in androidMain) with [MIGRATIONS]. This fork's versions are upstream's plus 100 (see ForkMigrations.kt).
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, TabLocalData::class, PlayHistory::class], version = 125)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, TabLocalData::class, PlayHistory::class, LocalSong::class, LocalTabPersonalData::class], version = 125)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -468,7 +468,10 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(connection: SQLiteConnection) {
                 // downloaded tabs were all stored as novice and in standard tuning, whatever they
                 // were. Blank means not known, and downloads the tab again when it's opened.
-                connection.execSQL("UPDATE tabs SET tuning = '', difficulty = '' WHERE content != ''")
+                connection.execSQL(
+                    "UPDATE tabs SET tuning = '', difficulty = '' WHERE content != '' " +
+                        "AND tab_access_type NOT IN ('local_file', 'local_edit', 'local_author')"
+                )
                 // whether the account has accepted what was last sent to it, and what it had before
                 connection.execSQL("ALTER TABLE sync_state ADD COLUMN is_unconfirmed INTEGER NOT NULL DEFAULT 0")
                 connection.execSQL("ALTER TABLE sync_state ADD COLUMN confirmed_hash TEXT")

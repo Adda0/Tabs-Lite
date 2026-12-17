@@ -7,6 +7,7 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.utilities.TAG
 import java.io.File
+import com.gbros.tabslite.data.tab.Tab
 
 /**
  * Copies what's saved in the app's database into another (in-memory) one, for when the device
@@ -14,17 +15,19 @@ import java.io.File
  */
 internal object SavedDataCopy {
     /**
-     * The tables copied, each with a filter on the rows copied (null for all of them). Tabs that
-     * aren't in a playlist are left out, since they're only a cache; so are sync state (sync is off
-     * while storage is full) and search suggestions.
+     * The tables copied, each with a filter on the rows copied (null for all of them). Cached
+     * tabs that aren't in a playlist are left out, as are sync state and search suggestions.
      */
     private val TABLES = listOf(
         "preferences" to null,
         "playlist" to null,
         "playlist_entry" to null,
-        "tabs" to "id IN (SELECT tab_id FROM playlist_entry)",
+        "tabs" to "id IN (SELECT tab_id FROM playlist_entry) OR tab_access_type IN ('${Tab.LOCAL_AUTHOR_ACCESS_TYPE}', 'local_edit', 'local_file')",
         "tab_settings" to null,
         "chord_variation" to null,
+        "tab_draft" to null,
+        "local_song" to null,
+        "local_tab_personal_data" to null,
     )
 
     /**

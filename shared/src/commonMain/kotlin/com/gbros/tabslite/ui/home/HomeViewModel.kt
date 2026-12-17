@@ -122,10 +122,7 @@ data class HomeUiState(
     val accountEmail: String? = null,
 
     /**
-     * Whether this edition has accounts. Without them the menu hides the account entry (Pro),
-     * importing a tab (which needs sign-in to submit), and creating a tab opens
-     * [com.gbros.tabslite.ui.common.CreateOnWeb.CREATE] instead of the create screen; feedback is an
-     * email instead of a report.
+     * Whether this edition supports online accounts and feedback.
      */
     val accountsAvailable: Boolean = true,
 
@@ -149,6 +146,7 @@ data class HomeUiState(
      * the saved playlists and nothing the user changes is saved
      */
     val storageFull: Boolean = false,
+    val localFirst: Boolean = false,
 ) {
     /**
      * Whether the menu has the account entry (Tabs Lite Pro); there are no accounts in an edition without them
@@ -156,14 +154,14 @@ data class HomeUiState(
     val showAccount: Boolean get() = accountsAvailable
 
     /**
-     * Whether the menu offers importing a tab file, which needs sign-in to submit
+     * Whether the menu offers importing a tab file in the app.
      */
-    val showImportTab: Boolean get() = accountsAvailable
+    val showImportTab: Boolean get() = accountsAvailable || localFirst
 
     /**
      * Where Create tab goes without accounts (the website), or null for the app's own create screen
      */
-    val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.CREATE
+    val createTabOnWebUrl: String? get() = if (showImportTab) null else CreateOnWeb.CREATE
 
     /**
      * Whether Send feedback is an email to support (without accounts) rather than the feedback form
@@ -294,6 +292,7 @@ class HomeViewModel(
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
+            localFirst = account.localFirst,
         )
     }.stateIn(
         viewModelScope,
@@ -303,6 +302,7 @@ class HomeViewModel(
             popular = SongListUiState(sortBy = Settings().popularSort, isLoading = true),
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
+            localFirst = account.localFirst,
         ),
     )
 

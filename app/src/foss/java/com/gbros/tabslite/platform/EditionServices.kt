@@ -14,7 +14,7 @@ import com.gbros.tabslite.data.cast.NoCastTransport
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.GoogleSignIn
-import com.gbros.tabslite.data.NoAccountAuth
+import com.gbros.tabslite.data.LocalAccountAuth
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
@@ -38,7 +38,7 @@ object EditionServices {
 
     val backend: TabsBackend by lazy { ProxyTabsBackend() }
 
-    fun auth(context: Context): AccountAuth = NoAccountAuth
+    fun auth(context: Context): AccountAuth = LocalAccountAuth
 
     fun googleSignIn(context: Context): GoogleSignIn = NoGoogleSignIn
 

@@ -2,9 +2,13 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.data.LocalAccountAuth
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.tab.SongGenre
+import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.testing.TestApp
@@ -19,75 +23,69 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * The free software edition, which has no accounts: what would need one is hidden (not locked),
- * creating and editing tabs happens on tabslite.com, feedback is an email, and only playlists shared
- * with a link open
- */
+/** Local features need no account; features that require a server account stay hidden. */
 @RunWith(RobolectricTestRunner::class)
 class FossEditionTest {
     @get:Rule
     val app = TestApp(Edition.FOSS)
 
     @Test
-    fun theHomeMenuCreatesTabsOnTheWebWithoutAccountOrImport() = app.scenario {
+    fun theHomeMenuCreatesAndImportsTabsWithoutAnAccount() = app.scenario {
         val home = newHome().state.shown()
 
         assertFalse(home.showAccount)
-        assertFalse(home.showImportTab)
-        assertEquals("https://tabslite.com/create", home.createTabOnWebUrl)
+        assertTrue(home.showImportTab)
+        assertNull(home.createTabOnWebUrl)
         assertTrue(home.sendsFeedbackByEmail)
         assertFalse(home.showLeaveReview)
     }
 
     @Test
-    fun theTabScreenHasNoRatingNotesImportOrEditingInPlace() = app.scenario {
+    fun theTabScreenOffersNotesRatingAndLocalVersionsWithoutAnAccount() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
 
         val state = newTabScreen(tab.tabId).state.shown()
 
         assertTrue(state.loadingState is LoadingState.Success)
-        assertFalse(state.showRating)
-        assertFalse(state.showNote)
-        assertFalse(state.showImport)
+        assertTrue(state.showRating)
+        assertTrue(state.showNote)
+        assertTrue(state.showImport)
         assertFalse(state.sharesPrivateTab)
         assertFalse(state.canEditOwn)
         assertTrue(state.reportsProblemsByEmail)
-        // Edit tab opens the website
-        assertEquals("https://tabslite.com/create/tab?song=${tab.songId}&from=${tab.tabId}", state.newVersionOnWebUrl)
+        assertNull(state.newVersionOnWebUrl)
         assertEquals("https://tabslite.com/create/tab?song=${tab.songId}&fix=${tab.tabId}", state.suggestFixOnWebUrl)
     }
 
     @Test
-    fun proInstrumentsAndTuningsAreLeftOutOfTheChordSheet() = app.scenario {
+    fun proInstrumentsAndTuningsAreAvailableInTheChordSheet() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
 
         val chords = newTabScreen(tab.tabId).state.shown().chords
 
         assertEquals(listOf(Instrument.Guitar, Instrument.Bass, Instrument.Ukulele, Instrument.Banjo), chords.instrumentOptions.take(4))
-        assertFalse(Instrument.SevenStringGuitar in chords.instrumentOptions)
-        assertTrue(chords.instrumentOptions.none { it.isPlus })
-        assertEquals(listOf("E A D G B E"), chords.tuningOptions.map(ChordTuning::notes))
-        assertFalse(chords.simplify.showCustomize)
+        assertTrue(Instrument.SevenStringGuitar in chords.instrumentOptions)
+        assertEquals(ChordTuning.forInstrument(Instrument.Guitar), chords.tuningOptions)
+        assertTrue(chords.simplify.showCustomize)
     }
 
     @Test
-    fun proSettingsAreHidden() = app.scenario {
-        assertFalse(newAdvancedSettings().state.shown().showProSettings)
-        assertFalse(newTuner().state.shown().showA4)
+    fun tunerCalibrationAndAdvancedSettingsAreFree() = app.scenario {
+        assertTrue(newAdvancedSettings().state.shown().showProSettings)
+        val tuner = newTuner()
+        assertTrue(tuner.state.shown().showA4)
+        tuner.setA4(432.0)
+        assertEquals(432.0, newTuner().state.shown().a4Hz, 0.0)
     }
 
     @Test
-    fun theTuningPickerListsOnlyFreeTunings() = app.scenario {
+    fun theTuningPickerListsAllInstrumentsAndTunings() = app.scenario {
         val picker = newTuningPicker(TunerInstrument.Guitar).state.shown()
 
-        assertFalse(picker.shows(TunerInstrument.Guitar7))
-        assertFalse(picker.shows(TunerInstrument.BaritoneGuitar))
-        assertTrue(picker.shows(TunerInstrument.Guitar))
-        assertEquals(listOf("guitar_standard", "guitar_drop_d"), picker.presetsFor(TunerInstrument.Guitar).map { it.id })
-        assertFalse(picker.showCustomTunings)
-        // the count on the instrument list matches the tunings listed
-        assertEquals(2, picker.tuningCount(TunerInstrument.Guitar))
+        assertTrue(picker.shows(TunerInstrument.Guitar7))
+        assertTrue(picker.shows(TunerInstrument.BaritoneGuitar))
+        assertTrue(picker.showCustomTunings)
+        assertEquals(TuningPresets.forInstrument(TunerInstrument.Guitar), picker.presetsFor(TunerInstrument.Guitar))
     }
 
     @Test
@@ -99,8 +97,112 @@ class FossEditionTest {
     }
 
     @Test
-    fun searchAddsSongsOnTheWeb() = app.scenario {
-        assertEquals("https://tabslite.com/create?q=wonder%20wall", newSearch("wonder wall").state.shown().createTabOnWebUrl)
+    fun searchStartsTheEditorInTheApp() = app.scenario {
+        assertNull(newSearch("wonder wall").state.shown().createTabOnWebUrl)
+    }
+
+    @Test
+    fun notesCanBeSavedEditedAndRemovedOffline() = app.scenario {
+        val tabId = backend.addTab("Wonderwall", "Oasis").tabId
+        val tab = newTabScreen(tabId)
+        disconnect()
+        tab.saveNote("Capo 2")
+        settle()
+        close(tab)
+
+        val reopened = newTabScreen(tabId)
+        assertEquals("Capo 2", reopened.state.shown().myNote)
+        reopened.saveNote("Capo 3")
+        settle()
+        close(reopened)
+
+        val edited = newTabScreen(tabId)
+        assertEquals("Capo 3", edited.state.shown().myNote)
+        edited.saveNote(" ")
+        settle()
+        close(edited)
+        assertNull(newTabScreen(tabId).state.shown().myNote)
+    }
+
+    @Test
+    fun offlineStarsDoNotChangeThePublicAverage() = app.scenario {
+        val public = backend.addTab("Wonderwall", "Oasis", votes = 7, rating = 4.5)
+        val tab = newTabScreen(public.tabId)
+        disconnect()
+        tab.rate(1)
+        settle()
+        close(tab)
+
+        val reopened = newTabScreen(public.tabId).state.shown()
+        assertEquals(1, reopened.myRating)
+        assertEquals(7, reopened.tab?.votes)
+        assertEquals(4.5, requireNotNull(reopened.tab).rating, 0.0)
+    }
+
+    @Test
+    fun anOfflineSongCanBeReopenedEditedVersionedAndDeleted() = app.scenario {
+        val id = createOfflineTab()
+        val tab = newTabScreen(id)
+        val original = requireNotNull(tab.state.shown().tab)
+        assertEquals("Campfire Song", original.songName)
+        assertEquals("Local Band", original.artistName)
+        assertEquals("{ch:G}First verse", original.content)
+        assertTrue(tab.state.shown().canEditOwn)
+        assertFalse(tab.state.shown().canShareTab)
+
+        val editor = newEditOwnTab(original.songId, id)
+        editor.typeContent("{ch:C}Changed verse")
+        editor.submitTab()
+        assertEquals(LoadingState.Success, editor.state.shown().submissionStatus)
+        assertEquals("{ch:C}Changed verse", tab.state.shown().tab?.content)
+
+        val newVersion = newCreateTab(original.songId, startingTabId = id)
+        assertEquals("{ch:C}Changed verse", newVersion.state.shown().content)
+        newVersion.typeContent("{ch:D}Another version")
+        newVersion.submitTab()
+        val versionId = requireNotNull(newVersion.state.shown().createdTabId)
+        assertTrue(id != versionId)
+        assertEquals(original.songId, newTabScreen(versionId).state.shown().tab?.songId)
+
+        tab.deleteTab()
+        assertTrue(tab.state.shown().isTabDeleted)
+        assertTrue(newHome().state.shown().favorites.songs.none { it.tabId == id })
+        assertEquals("{ch:D}Another version", newTabScreen(versionId).state.shown().tab?.content)
+    }
+
+    @Test
+    fun lowStorageDoesNotClearAnAuthoredTabThatIsNeitherFavoritedNorOpen() = app.scenario {
+        val id = createOfflineTab()
+        val tab = newTabScreen(id)
+        tab.tapFavorite()
+        assertFalse(tab.state.shown().isFavorite)
+        close(tab)
+        foregroundWithLowStorage()
+        assertEquals("{ch:G}First verse", newTabScreen(id).state.shown().tab?.content)
+    }
+
+    @Test
+    fun playlistsAreNeitherUploadedNorDownloadedForTheLocalUser() = app.scenario {
+        remotePlaylists.createOnAnotherDevice(LocalAccountAuth.UID, "From another device", emptyList())
+        val home = newHome()
+        home.createPlaylist("This device")
+        assertTrue(home.state.shown().playlists.any { it.title == "This device" })
+        assertFalse(home.state.shown().playlists.any { it.title == "From another device" })
+        assertFalse("This device" in remotePlaylists.playlistTitles(LocalAccountAuth.UID))
+    }
+
+    private fun TestApp.createOfflineTab(): String {
+        disconnect()
+        val editor = newCreateTab()
+        editor.newSongUpdated("Campfire Song", "Local Band", SongGenre.Other)
+        settle()
+        editor.newSongPicked()
+        editor.typeContent("{ch:G}First verse")
+        editor.difficultyUpdated(TabDifficulty.novice)
+        editor.tuningUpdated(TabTuning.Standard)
+        editor.submitTab()
+        assertEquals(LoadingState.Success, editor.state.shown().submissionStatus)
+        return requireNotNull(editor.state.shown().createdTabId)
     }
 
     @Test

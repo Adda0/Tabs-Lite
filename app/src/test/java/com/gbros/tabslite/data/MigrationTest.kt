@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabDraft
+import com.gbros.tabslite.data.tab.TabLocalDataTable
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.chord.Instrument
@@ -158,8 +159,8 @@ class MigrationTest {
 
     @Test
     fun downloadedTabsForgetTheWrongTuningAndDifficulty() = runBlocking {
-        saved(17) {
-            createVersion17Tables()
+        saved(29) {
+            createForkVersion29Tables()
             execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Downloaded', '[]', '[tab]Am[/tab]')")
             execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-2', 'Search result', '[]', '')")
         }
@@ -168,6 +169,7 @@ class MigrationTest {
 
         assertEquals(true, dataAccess.getTabInstance("7567-1").hasUnknownDetails)
         assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+        assertEquals("E A D G B E", dataAccess.getTabInstance("7567-2").tuning)
     }
 
     /**
@@ -185,11 +187,16 @@ class MigrationTest {
             val indices = entity.optJSONArray("indices") ?: continue
             for (j in 0 until indices.length()) execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
         }
+        execSQL(TabLocalDataTable.CREATE)
+        execSQL("CREATE TABLE local_song (song_id TEXT PRIMARY KEY NOT NULL, song_name TEXT NOT NULL, artist_id TEXT NOT NULL, artist_name TEXT NOT NULL, song_genre TEXT NOT NULL)")
+        execSQL("CREATE TABLE local_tab_personal_data (tab_id TEXT PRIMARY KEY NOT NULL, note TEXT, stars INTEGER)")
+        execSQL("CREATE TABLE play_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tab_id TEXT NOT NULL, played_at INTEGER NOT NULL)")
+        execSQL("CREATE INDEX index_play_history_tab_id ON play_history (tab_id)")
     }
 
     @Test
     fun syncStatesTheAccountHadntConfirmedGoBackToWhatItLastAccepted() = runBlocking {
-        saved(24) {
+        saved(124) {
             createTablesFromSchema(24)
             execSQL("INSERT INTO sync_state VALUES ('confirmed', 'h1', 'c1', 0, NULL, NULL)")
             execSQL("INSERT INTO sync_state VALUES ('sent-after-h0', 'h1', 'c1', 1, 'h0', 'c0')")

@@ -62,15 +62,15 @@ data class SearchUiState(
     val allResultsLoaded: Boolean = false,
 
     /**
-     * Whether this edition has accounts. Without them tabs are written on tabslite.com
-     * ([com.gbros.tabslite.ui.common.CreateOnWeb.create]) instead of the create screen.
+     * Whether this edition supports online accounts.
      */
     val accountsAvailable: Boolean = true,
+    val localFirst: Boolean = false,
 ) {
     /**
      * Where "Write a tab" goes without accounts (the website), or null for the app's own create screen
      */
-    val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.create(query)
+    val createTabOnWebUrl: String? get() = if (accountsAvailable || localFirst) null else CreateOnWeb.create(query)
 }
 
 /**
@@ -128,8 +128,13 @@ class SearchViewModel(
             loadingState = pages.loadingState,
             allResultsLoaded = pages.allLoaded,
             accountsAvailable = account.accountsAvailable,
+            localFirst = account.localFirst,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(
+        query = query,
+        accountsAvailable = account.accountsAvailable,
+        localFirst = account.localFirst,
+    ))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, scope = viewModelScope)
 

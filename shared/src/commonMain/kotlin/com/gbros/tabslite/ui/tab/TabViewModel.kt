@@ -486,12 +486,10 @@ data class TabUiState(
     val canEditOwn: Boolean = false,
 
     /**
-     * Whether this edition has accounts. Without them the screen hides the rating row, notes,
-     * importing a file, sharing a private tab with people and editing the user's own tab; Edit tab
-     * opens the website ([newVersionOnWebUrl], [suggestFixOnWebUrl]) instead of the create screen,
-     * and problems are reported by email. The getters below say what to show.
+     * Whether this edition can share through an account, submit tabs for review and send feedback.
      */
     val accountsAvailable: Boolean = true,
+    val localFirst: Boolean = false,
 
     /**
      * The tab is being submitted for review, or its review cancelled
@@ -556,21 +554,22 @@ data class TabUiState(
     val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
 
     /**
-     * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
-     * accounts, where nothing is rated
+     * Whether the user's personal rating is shown below the tab.
      */
-    val showRating: Boolean get() = accountsAvailable && tab.isRated
+    val showRating: Boolean get() = if (localFirst) tab != null else accountsAvailable && tab.isRated
 
     /**
-     * Whether the menu offers a note (or signing in to write one); there are none without accounts
+     * Whether the menu offers a note (or signing in to write one).
      */
-    val showNote: Boolean get() = accountsAvailable
+    val showNote: Boolean get() = accountsAvailable || localFirst
 
     /**
-     * Whether importing a file as a fix or a new version is offered; it needs the create screen,
-     * which an edition without accounts doesn't have
+     * Whether importing a file in the editor is offered.
      */
-    val showImport: Boolean get() = accountsAvailable
+    val showImport: Boolean get() = accountsAvailable || localFirst
+
+    val canShareTab: Boolean
+        get() = tab?.let { !it.isDeviceOnly && (!it.isPrivate || accountsAvailable) } == true
 
     /**
      * Whether the share button opens the private tab's share dialog (inviting people) rather than
@@ -582,7 +581,7 @@ data class TabUiState(
      * Where Edit tab's "Add a new version" goes without accounts (the website), or null for the
      * app's own create screen
      */
-    val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
+    val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable && !localFirst }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
 
     /**
      * Where Edit tab's "Suggest a fix" goes without accounts (the website), or null for the app's
@@ -1104,12 +1103,13 @@ class TabViewModel(
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
             myRating = screen.myRating,
-            canRate = signedIn && tab.isRated,
+            canRate = signedIn && (account.localFirst || tab.isRated),
             myNote = screen.myNote,
             noteState = screen.noteState,
             canEditNote = signedIn,
             accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
+            localFirst = account.localFirst,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
@@ -1131,7 +1131,7 @@ class TabViewModel(
             currentChord = followState?.let { follow.sequence.events.getOrNull(it.eventIndex) },
             userMessage = screen.userMessage,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, localFirst = account.localFirst))
 
     /** Why the TV doesn't show this tab, once waiting for it has been given up */
     private val castProblem = MutableStateFlow<Message?>(null)
@@ -1151,9 +1151,9 @@ class TabViewModel(
     val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone) { base, remote, copy ->
         base.copy(
             isCopyFromPhone = copy != null && base.tab == copy,
-            cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
+            cast = TabCastUiState(available = account.accountsAvailable && cast?.available == true && base.chords.isPlus, remote = remote),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, localFirst = account.localFirst))
 
     //#endregion
 
@@ -1860,6 +1860,7 @@ class TabViewModel(
     }
 
     private fun changeOwnTabStatus(status: OwnTabStatus) {
+        if (!account.accountsAvailable) return
         val tab = source.value?.tab ?: return
         if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
             AppLog.w(TAG, "Status change of tab ${tab.tabId} ignored: not the user's own private or pending tab, or already changing")
