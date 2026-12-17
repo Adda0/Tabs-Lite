@@ -139,4 +139,64 @@ interface LocalDataAccess {
 
     @Query("DELETE FROM chord_variation WHERE id LIKE 'local-%'")
     suspend fun deleteLocalShapes()
+
+    @Query("SELECT * FROM preferences ORDER BY name")
+    suspend fun getAllPreferences(): List<Preference>
+
+    @Query("SELECT play_history.tab_id AS tabId, play_history.played_at AS playedAt, tabs.song_name AS songName, tabs.artist_name AS artistName FROM play_history LEFT JOIN tabs ON tabs.id = play_history.tab_id ORDER BY play_history.played_at, play_history.id")
+    suspend fun getPlayHistoryExport(): List<PlayHistoryExport>
+
+    @Query("""
+        SELECT tab_local_data.tab_id AS tabId, COALESCE(tabs.song_id, '') AS songId,
+            COALESCE(tabs.song_name, '') AS songName, COALESCE(tabs.artist_name, '') AS artistName,
+            tab_local_data.column_count AS columnCount,
+            tab_local_data.column_count_set AS columnCountSet, tab_settings.font_size_sp AS textSizeSp,
+            tab_local_data.default_transpose AS defaultTranspose, tab_local_data.favorite_transpose AS favoriteTranspose,
+            tab_local_data.favorite_transposes AS favoriteTransposes, tab_local_data.current_capo AS currentCapo,
+            tab_local_data.original_transpose AS originalTranspose, tab_local_data.tempo AS tempo,
+            tab_local_data.rhythm AS rhythm, tab_settings.autoscroll_slider_position AS autoscrollSlider,
+            tab_local_data.tags AS tags, tab_local_data.language AS language, tab_local_data.song_description AS description
+        FROM tab_local_data
+        LEFT JOIN tabs ON tabs.id = tab_local_data.tab_id
+        LEFT JOIN tab_settings ON tab_settings.tab_id = tab_local_data.tab_id
+        WHERE tab_local_data.column_count_set != 0 OR tab_local_data.default_transpose != 0
+            OR tab_local_data.favorite_transpose IS NOT NULL OR tab_local_data.favorite_transposes != ''
+            OR tab_local_data.current_capo IS NOT NULL OR tab_local_data.original_transpose != 0
+            OR tab_local_data.tempo != '' OR tab_local_data.rhythm != '' OR tab_local_data.tags != ''
+            OR tab_local_data.language != '' OR tab_local_data.song_description != ''
+            OR tab_settings.font_size_sp IS NOT NULL OR tab_settings.autoscroll_slider_position IS NOT NULL
+        UNION ALL
+        SELECT tab_settings.tab_id AS tabId, COALESCE(tabs.song_id, '') AS songId,
+            COALESCE(tabs.song_name, '') AS songName, COALESCE(tabs.artist_name, '') AS artistName,
+            1 AS columnCount, 0 AS columnCountSet,
+            tab_settings.font_size_sp AS textSizeSp, 0 AS defaultTranspose, NULL AS favoriteTranspose,
+            '' AS favoriteTransposes, NULL AS currentCapo, 0 AS originalTranspose, '' AS tempo, '' AS rhythm,
+            tab_settings.autoscroll_slider_position AS autoscrollSlider, '' AS tags, '' AS language, '' AS description
+        FROM tab_settings
+        LEFT JOIN tabs ON tabs.id = tab_settings.tab_id
+        LEFT JOIN tab_local_data ON tab_local_data.tab_id = tab_settings.tab_id
+        WHERE tab_local_data.tab_id IS NULL AND (tab_settings.font_size_sp IS NOT NULL OR tab_settings.autoscroll_slider_position IS NOT NULL)
+        ORDER BY songName, artistName, tabId
+    """)
+    suspend fun getSongSettingsExportRows(): List<SongSettingsExportRow>
+
+    @Transaction
+    suspend fun getSongSettingsExport(): List<SongSettingsExport> =
+        getSongSettingsExportRows().map { it.toExport() }
+
+    @Query("SELECT tab_id AS tabId, note, stars FROM local_tab_personal_data ORDER BY tab_id")
+    suspend fun getPersonalDataExport(): List<PersonalDataExport>
+
+    @Query("""
+        SELECT tabs.id AS tabId, tabs.song_id AS songId, tabs.song_name AS songName,
+            tabs.song_genre AS songGenre, tabs.artist_name AS artistName, tabs.artist_id AS artistId,
+            tabs.type AS type, tabs.part AS part, tabs.version AS version, tabs.tonality_name AS tonalityName,
+            tabs.version_description AS versionDescription, tabs.difficulty AS difficulty, tabs.tuning AS tuning,
+            tabs.capo AS capo, tabs.contributor_user_name AS contributorUserName, tabs.content AS content,
+            COALESCE(tab_local_data.song_description, '') AS description
+        FROM tabs LEFT JOIN tab_local_data ON tab_local_data.tab_id = tabs.id
+        WHERE tab_access_type IN ('${Tab.LOCAL_AUTHOR_ACCESS_TYPE}', 'local_file', 'local_edit')
+        ORDER BY song_name, artist_name, id
+    """)
+    suspend fun getAuthoredTabsExport(): List<AuthoredTabExport>
 }

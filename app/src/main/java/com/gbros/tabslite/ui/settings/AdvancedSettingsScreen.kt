@@ -96,6 +96,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val context = LocalContext.current
+        val exportAppData = appDataExport(appContainer)
         AdvancedSettingsScreen(
             state = state,
             hasMicrophone = remember(context) { context.hasMicrophone() },
@@ -110,6 +111,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onColumnCountDefaultChange = viewModel::setColumnCountDefault,
             onResetSongColumnCounts = viewModel::resetSongColumnCounts,
             localSongSettings = { LocalSongSettings(appContainer.localSongFiles) },
+            onExportAppData = exportAppData::launch,
         )
     }
 }
@@ -134,6 +136,7 @@ fun AdvancedSettingsScreen(
     onColumnCountDefaultChange: (Int) -> Unit = {},
     onResetSongColumnCounts: () -> Unit = {},
     localSongSettings: @Composable () -> Unit = {},
+    onExportAppData: () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -154,6 +157,9 @@ fun AdvancedSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             ThemeSetting(theme = state.appTheme, onThemeChange = onAppThemeChange)
+            TextButton(onClick = onExportAppData, modifier = Modifier.padding(top = 24.dp)) {
+                Text(stringResource(R.string.app_action_export_app_data))
+            }
             ColumnDefaults(state.columnCountDefault, onColumnCountDefaultChange, onResetSongColumnCounts)
             localSongSettings()
             if (hasMicrophone) {

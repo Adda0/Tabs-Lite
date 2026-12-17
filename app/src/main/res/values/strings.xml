@@ -5,6 +5,7 @@
     <!-- Translatable resources -->
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="The button text to export playlists">Export favorites and playlists</string>
+    <string name="app_action_export_app_data" translation_description="The button text to export settings, play history, song settings, notes, personal ratings and locally authored songs">Export app data</string>
     <string name="app_action_import_playlists" translation_description="The button text to export playlists">Import favorites and playlists</string>
     <string name="menu_description_import_playlists" translation_description="Small text under Import favorites and playlists in the main menu, saying which file to pick">From a Tabs Lite backup file</string>
     <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
@@ -214,6 +215,8 @@
     <string name="message_playlist_import_delayed_internet_access" translation_description="Informational message shown when playlists have been imported but no internet connection is available to complete the download. The tabs are downloaded automatically once the device is connected to the internet again.">No internet connection. Playlist tabs have been added, and will be downloaded once you\'re back online.</string>
     <string name="message_playlist_import_success" translation_description="Short confirmation shown after playlists and favorites were imported from a backup file">Playlists and favorites imported</string>
     <string name="message_playlist_export_success" translation_description="Short confirmation shown after playlists and favorites were exported to a backup file">Playlists and favorites exported</string>
+    <string name="message_app_data_export_success" translation_description="Short confirmation shown after app data was exported to a JSON file">App data exported</string>
+    <string name="message_app_data_export_unexpected_error" translation_description="Error message shown when exporting app data failed">Unexpected error exporting app data. Please report this to the developer.</string>
     <string name="message_playlist_import_empty_file" translation_description="Error message shown when the file chosen for a playlist import is empty or couldn\'t be opened">The selected file is empty or couldn\'t be opened.</string>
     <string name="message_playlist_import_not_a_backup" translation_description="Error message shown when the file chosen for a playlist import isn\'t a backup exported from Tabs Lite">The selected file isn\'t a Tabs Lite backup.</string>
     <string name="message_playlist_import_unreadable" translation_description="Error message shown when the file chosen for a playlist import looks like a Tabs Lite backup but couldn\'t be read, most likely because it was exported by a newer version of the app">This backup couldn\'t be read. It may have been made by a newer version of Tabs Lite. Update the app and try again.</string>

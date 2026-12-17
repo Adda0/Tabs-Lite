@@ -334,12 +334,7 @@ class PlaylistRepository(
      * Every playlist except Popular (Favorites included), as the contents of a backup file
      */
     suspend fun exportBackup(): String {
-        val favorites = Playlist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, userCreated = false, title = DefaultData.FAVORITES_TITLE, dateCreated = 0, dateModified = 0, description = "")
-        val playlists = (listOf(favorites) + dataAccess.getPlaylists()).map { playlist ->
-            val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
-            SelfContainedPlaylist(playlist, entries)
-        }
-        return Json.encodeToString(PlaylistFileExportType(playlists = playlists))
+        return Json.encodeToString(PlaylistFileExportType(playlists = database.playlistsForExport()))
     }
 
     /**
