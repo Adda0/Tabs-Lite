@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -26,8 +25,10 @@ fun ChordButton(
     fontSizeSp: Float,
     fontFamily: FontFamily? = null,
     highlighted: Boolean = false,
-    onClick: () -> Unit
-){
+    notation: Boolean = false,
+    inline: Boolean = false,
+    onClick: (() -> Unit)?
+) {
     BasicText(
         text = text,
         modifier = modifier
@@ -36,12 +37,15 @@ fun ChordButton(
                 if (highlighted) Modifier.background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
                 else Modifier
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp),
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(horizontal = if (inline) CHORD_BUTTON_PADDING else 0.dp),
         style = TextStyle(
-            color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+            color = when {
+                highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+                notation -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.primary
+            },
             fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
-            fontWeight = FontWeight.Bold,
             fontFamily = fontFamily
         )
     )

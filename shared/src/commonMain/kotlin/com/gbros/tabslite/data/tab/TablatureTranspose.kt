@@ -103,7 +103,7 @@ object TablatureTranspose {
         val chords = ArrayList<Pair<Int, String>>()
         val plain = StringBuilder()
         var copied = 0
-        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(text)) {
+        for (tag in TabMarkupSyntax.CHORD_ROW_TAG.findAll(text)) {
             plain.append(text, copied, tag.range.first)
             chords.add(plain.length to tag.value)
             copied = tag.range.last + 1

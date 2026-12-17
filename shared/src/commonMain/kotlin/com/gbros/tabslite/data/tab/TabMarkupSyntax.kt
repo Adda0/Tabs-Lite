@@ -13,8 +13,12 @@ internal object TabMarkupSyntax {
     const val TAB_END = "[/tab]"
     const val CHORD_START = "{ch:"
 
-    /** A chord tag; group 1 is the chord's name */
-    val CHORD_TAG = Regex("\\{ch:([^}]*)\\}")
+    const val HINT_START = "{ch~:"
+    const val NOTATION_START = "{nt:"
+    const val CHORD_PATTERN = "\\{ch~?:($CHORD_TAG_NAME)\\}"
+    val CHORD_TAG = Regex(CHORD_PATTERN)
+    /** Group 1 is the written chord name; group 2 is escaped notation. */
+    val CHORD_ROW_TAG = Regex("$CHORD_PATTERN|$NOTATION_MARK")
 
     /** A `[tab]` block; group 1 is what's inside it */
     val TAB_BLOCK = Regex("\\[tab]([\\s\\S]*?)\\[/tab]")
@@ -24,7 +28,9 @@ internal object TabMarkupSyntax {
 
     private val SECTION_HEADER = Regex("^\\s*\\[([^\\[\\]]+)]\\s*$")
 
-    fun chordTag(name: String): String = "$CHORD_START$name}"
+    fun chordTag(name: String, hint: Boolean = false): String = "${if (hint) HINT_START else CHORD_START}$name}"
+
+    fun hasTagStart(text: String): Boolean = CHORD_START in text || HINT_START in text || NOTATION_START in text
 
     /**
      * What's between the brackets if [line] is a section header such as `[Chorus]`, otherwise null

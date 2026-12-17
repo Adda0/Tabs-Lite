@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordSequence
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
@@ -90,6 +91,16 @@ class TabContentTest {
         assertEquals("Intro: Sol   Sib  ", block.text)
         assertEquals(listOf("G" to true, "Bb" to true), block.chords.map { it.chord to it.inline })
     }
+
+    @Test
+    fun notationAndHintsAreShownButNotPinnedOrFollowed() {
+        val content = TabContent("[tab]He{ch:(Hmi)}{nt:G}{ch~:Dm}llo[/tab]")
+        val text = content.contentBlocks.single().content
+        assertEquals("Hello", text.text)
+        assertEquals(listOf("(Hmi)", "G", "Dm"), text.chords.map { it.chord })
+        assertEquals(setOf("Bm"), content.chords)
+        assertEquals(listOf("Bm"), ChordSequence.from(content.contentBlocks).events.map { it.name })
+    }
 }
 
 class TabContentTransposeTest {
@@ -118,6 +129,11 @@ class TabContentTransposeTest {
     fun textAroundChordsIsUnchanged() {
         assertEquals("[Verse]\n{ch:D}Today is {ch:E}gonna be", TabContent.transpose("[Verse]\n{ch:C}Today is {ch:D}gonna be", 2, useFlats = false))
     }
+
+    @Test
+    fun decoratedChordsAndHintsTransposeButNotationDoesNot() {
+        assertEquals("{ch:{E}}{nt:G}{ch~:(C#mi)}", TabContent.transpose("{ch:{D}}{nt:G}{ch~:(Hmi)}", 2, useFlats = false))
+    }
 }
 
 class TabContentSimplifyTest {
@@ -131,6 +147,11 @@ class TabContentSimplifyTest {
     @Test
     fun aChordThatRepeatsTheOneBeforeItIsRemoved() {
         assertEquals("[tab]{ch:A}   Hello world[/tab]", TabContent.simplify("[tab]{ch:A}   {ch:Am}Hello world[/tab]", majorsOnly))
+    }
+
+    @Test
+    fun simplificationUsesTheChordNameWithoutChangingNotation() {
+        assertEquals("{ch:B}{nt:Dm7}", TabContent.simplify("{ch:(Hmi7)}{nt:Dm7}", majorsOnly))
     }
 
     @Test

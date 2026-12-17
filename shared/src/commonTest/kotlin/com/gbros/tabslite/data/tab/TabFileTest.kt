@@ -91,6 +91,15 @@ class TabFileTest {
     }
 
     @Test
+    fun exportsWriteNotationWithoutTurningItIntoAChord() {
+        val content = "[tab]{ch:(Hmi)}Sing {nt:|}along[/tab]"
+        assertEquals("[tab][ch](Hmi)[/ch] |\nSing along[/tab]", TabFile.toUgMarkup(content))
+        val chordPro = TabFile.toChordPro(content, "", "", 0)
+        assertEquals("[(Hmi)]Sing [*|]along\n", chordPro)
+        assertEquals(content, TabFile.read(chordPro).content)
+    }
+
+    @Test
     fun ultimateGuitarKeepsChordsOutsideTabBlocksInPlace() {
         assertEquals("Intro: [ch]Bb[/ch]-[ch]F[/ch]", TabFile.toUgMarkup("Intro: {ch:Bb}-{ch:F}"))
     }

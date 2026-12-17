@@ -72,7 +72,7 @@ internal fun TabText.pdfLines(): List<PdfLine> {
  * Chords that would reach past [maxColumns] are moved left, as little as they can, to end there.
  */
 internal fun monospaceChordColumns(line: PdfLine, notation: ChordNotation, maxColumns: Int = Int.MAX_VALUE): List<Int> {
-    val names = line.chords.map { notation.display(it.chord) }
+    val names = line.chords.map { it.display(notation) }
     var nextFree = 0
     val columns = line.chords.mapIndexed { i, chord ->
         val column = maxOf(chord.start, nextFree)
@@ -93,7 +93,7 @@ internal fun monospaceChordColumns(line: PdfLine, notation: ChordNotation, maxCo
  * name above it reaches where it's drawn (see [monospaceChordColumns]), whichever is wider.
  */
 internal fun monospaceColumns(lines: List<PdfLine>, notation: ChordNotation): Int = lines.maxOfOrNull { line ->
-    val chordEnds = monospaceChordColumns(line, notation).zip(line.chords) { column, chord -> column + notation.display(chord.chord).length }
+    val chordEnds = monospaceChordColumns(line, notation).zip(line.chords) { column, chord -> column + chord.display(notation).length }
     maxOf(line.text.trimEnd().length, chordEnds.maxOrNull() ?: 0)
 } ?: 0
 
@@ -293,7 +293,7 @@ private fun drawMonospaceLine(
 ) {
     canvas.drawText(line.text, x, y, textPaint)
     monospaceChordColumns(line, notation, maxColumns).zip(line.chords) { column, chord ->
-        canvas.drawText(notation.display(chord.chord), x + column * charWidth, y - textPaint.textSize, chordPaint)
+        canvas.drawText(chord.display(notation), x + column * charWidth, y - textPaint.textSize, chordPaint)
     }
 }
 
@@ -333,7 +333,7 @@ private fun drawLine(
 
         // The character in the main text that the chord is attached to
         val annotatedChar = text.substring(annotationStartInLine, annotationEndInLine)
-        val chordText = notation.display(annotation.chord)
+        val chordText = annotation.display(notation)
 
         if (!annotation.inline) {
             // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it

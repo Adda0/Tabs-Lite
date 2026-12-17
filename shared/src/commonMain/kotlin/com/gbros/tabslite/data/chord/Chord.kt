@@ -12,7 +12,7 @@ object Chord {
     /**
      * [text] with the note it starts with moved by [halfSteps]
      */
-    private fun transposeNote(text: String, halfSteps: Int, useFlats: Boolean): String {
+    internal fun transposeNote(text: String, halfSteps: Int, useFlats: Boolean): String {
         // German notation writes B as H; read it as B so it transposes and finds chord shapes
         val name = if (text.startsWith('H')) "B" + text.substring(1) else text
         val natural = name.firstOrNull()?.let { NoteNames.NATURAL_PITCH_CLASSES[it.uppercaseChar()] } ?: return name

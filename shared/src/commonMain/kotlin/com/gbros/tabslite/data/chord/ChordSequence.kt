@@ -80,8 +80,8 @@ class ChordSequence(
                     val lineAnnotations = mutableListOf<ChordSpan>()
                     // a chord at the end of a line can be attached to the line break itself
                     while (annotationIndex < annotations.size && annotations[annotationIndex].start <= lineEnd) {
-                        lineAnnotations.add(annotations[annotationIndex])
-                        annotationIndex++
+                        val annotation = annotations[annotationIndex++]
+                        if (!annotation.notation && !annotation.hint) lineAnnotations.add(annotation)
                     }
 
                     if (lineAnnotations.isEmpty() && TabMarkupSyntax.sectionName(text.substring(lineStart, lineEnd)) != null) {
@@ -89,7 +89,7 @@ class ChordSequence(
                     }
 
                     for (annotation in lineAnnotations) {
-                        val name = annotation.chord.trim()
+                        val name = WrittenChord.englishName(annotation.chord)
                         val notes = PianoChord.notes(name) ?: continue
                         if (sectionPending) {
                             sectionStarts.add(events.size)

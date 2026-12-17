@@ -26,10 +26,10 @@ class TabTextTest {
     }
 
     @Test
-    fun chordFollowedByAnotherChordSitsOnASpace() {
-        val text = block("[tab]{ch:G}{ch:D}ok[/tab]")
-        assertEquals(" ok", text.text)
-        assertEquals(listOf(ChordSpan(0, 1, "G", false), ChordSpan(1, 2, "D", false)), text.chords)
+    fun adjacentChordsShareAnAnchorWithoutSeparatingLyrics() {
+        val text = block("[tab]o{ch:G}{ch:D}k[/tab]")
+        assertEquals("ok", text.text)
+        assertEquals(listOf(ChordSpan(1, 1, "G", false), ChordSpan(1, 2, "D", false)), text.chords)
     }
 
     @Test

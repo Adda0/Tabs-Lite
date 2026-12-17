@@ -3,6 +3,8 @@ package com.gbros.tabslite.data.tab.editor
 import com.gbros.tabslite.data.tab.TabMarkupSyntax
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
+import com.gbros.tabslite.data.tab.notationMark
+import com.gbros.tabslite.data.tab.notationMarkText
 
 /**
  * Converts between stored tab markup ([TabMarkupSyntax]) and [TabDocument]. A blank line between two blocks, which
@@ -150,13 +152,22 @@ object TabMarkup {
         val text = StringBuilder()
         val chords = mutableListOf<PlacedChord>()
         var index = 0
-        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(line)) {
+        for (tag in TabMarkupSyntax.CHORD_ROW_TAG.findAll(line)) {
+            if (TabMarkupSyntax.hasTagStart(line.substring(index, tag.range.first))) return RawLine(line)
             text.append(line, index, tag.range.first)
-            chords.add(PlacedChord(text.length, tag.groupValues[1]))
+            val escaped = tag.groups[2]?.value
+            chords.add(
+                PlacedChord(
+                    text.length,
+                    if (escaped == null) tag.groupValues[1] else notationMarkText(escaped),
+                    notation = escaped != null,
+                    hint = tag.value.startsWith(TabMarkupSyntax.HINT_START),
+                ),
+            )
             index = tag.range.last + 1
         }
         val rest = line.substring(index)
-        if (TabMarkupSyntax.CHORD_START in rest) return RawLine(line)
+        if (TabMarkupSyntax.hasTagStart(rest)) return RawLine(line)
 
         return ChordLine(text.append(rest).toString(), chords)
     }
@@ -164,18 +175,21 @@ object TabMarkup {
     /**
      * [line] as markup
      *
-     * @param chordTag how a chord of that name is written
+     * @param chordTag how a chord or notation mark is written
      */
-    internal fun serializeLine(line: EditorLine, chordTag: (String) -> String = TabMarkupSyntax::chordTag): String = when (line) {
+    internal fun serializeLine(line: EditorLine, chordTag: (PlacedChord) -> String = ::storedTag): String = when (line) {
         is RawLine -> line.text
         is ChordLine -> {
             val maxOffset = line.chords.maxOfOrNull { it.offset } ?: 0
             val result = StringBuilder(line.text.padEnd(maxOffset))
             // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
             line.chords.sortedBy { it.offset }.asReversed().forEach { chord ->
-                result.insert(chord.offset, chordTag(chord.name))
+                result.insert(chord.offset, chordTag(chord))
             }
             result.toString()
         }
     }
+
+    private fun storedTag(chord: PlacedChord): String =
+        if (chord.notation) notationMark(chord.name) else TabMarkupSyntax.chordTag(chord.name, chord.hint)
 }

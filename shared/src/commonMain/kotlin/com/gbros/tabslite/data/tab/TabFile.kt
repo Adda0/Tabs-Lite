@@ -1,8 +1,8 @@
 package com.gbros.tabslite.data.tab
 
 import com.gbros.tabslite.data.chord.ChordSimplifier
-import com.gbros.tabslite.data.tab.TabMarkupSyntax.CHORD_START
-import com.gbros.tabslite.data.tab.TabMarkupSyntax.CHORD_TAG
+import com.gbros.tabslite.data.chord.WrittenChord
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.CHORD_ROW_TAG
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_BLOCK
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
@@ -50,7 +50,6 @@ object TabFile {
     private const val UG_CHORD_END = "[/ch]"
     private const val BYTE_ORDER_MARK = "\uFEFF"
 
-    private val UG_CHORD = Regex("\\[ch](.*?)\\[/ch]")
     private val UG_TAGS = Regex("\\[/?(ch|tab)]")
     // Android's regex engine (ICU) needs a literal } escaped, unlike the JVM's that the unit tests run on
     private val CHORDPRO_DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_-]+)\\s*(?::\\s*(.*?))?\\s*\\}\\s*$")
@@ -108,14 +107,19 @@ object TabFile {
                     (line is RawLine || preformatted) && line.text.isNotBlank() -> {
                         if (!inTabEnvironment) out.add("{start_of_tab}")
                         inTabEnvironment = true
-                        out.add(CHORD_TAG.replace(line.text) { chordProChord(it.groupValues[1]) })
+                        out.add(CHORD_ROW_TAG.replace(line.text) {
+                            val escaped = it.groups[2]?.value
+                            if (escaped == null) chordProChord(it.groupValues[1]) else chordProNotation(notationMarkText(escaped))
+                        })
                     }
                     // a blank line between two staves stays inside the tablature section
                     line.isBlank -> out.add("")
                     line is ChordLine -> {
                         endTab()
                         val sectionName = line.sectionName
-                        out.add(if (sectionName != null) "{comment: $sectionName}" else TabMarkup.serializeLine(line, ::chordProChord))
+                        out.add(if (sectionName != null) "{comment: $sectionName}" else TabMarkup.serializeLine(line) {
+                            if (it.notation) chordProNotation(it.name) else chordProChord(it.name)
+                        })
                     }
                 }
             }
@@ -124,7 +128,10 @@ object TabFile {
         return out.joinToString("\n").trimEnd() + "\n"
     }
 
-    private fun chordProChord(name: String): String = "[$name]"
+    private fun chordProChord(name: String): String = "[${if ('[' in name || ']' in name) WrittenChord.englishName(name) else name}]"
+
+    // ChordPro can't represent a closing bracket inside an annotation.
+    private fun chordProNotation(text: String): String = if ('[' in text || ']' in text) text else "[*$text]"
 
     /**
      * [content] as Ultimate Guitar markup: inside `[tab]` blocks, each line of lyrics with chords becomes a line of
@@ -145,7 +152,12 @@ object TabFile {
         return out.toString()
     }
 
-    private fun toUgChords(text: String): String = CHORD_TAG.replace(text) { UG_CHORD_START + it.groupValues[1] + UG_CHORD_END }
+    private fun toUgChords(text: String): String = CHORD_ROW_TAG.replace(text) {
+        val escaped = it.groups[2]?.value
+        if (escaped == null) ugChord(it.groupValues[1]) else notationMarkText(escaped)
+    }
+
+    private fun ugChord(name: String): String = UG_CHORD_START + name + UG_CHORD_END
 
     /**
      * One line inside a `[tab]` block in Ultimate Guitar markup: a line of chords above the lyrics, or the line itself
@@ -158,9 +170,9 @@ object TabFile {
         val chordLine = StringBuilder()
         var column = 0
         parsed.chords.sortedBy { it.offset }.forEach { chord ->
-            // a chord that would touch the one before it moves right, so the two stay readable
-            val position = if (column == 0) chord.offset else maxOf(chord.offset, column + 1)
-            chordLine.append(" ".repeat(position - column)).append(UG_CHORD_START).append(chord.name).append(UG_CHORD_END)
+            val gap = if (column == 0 || chord.notation) 0 else 1
+            val position = maxOf(chord.offset, column + gap)
+            chordLine.append(" ".repeat(position - column)).append(if (chord.notation) chord.name else ugChord(chord.name))
             column = position + chord.name.length
         }
         return if (parsed.text.isBlank()) chordLine.toString() else "$chordLine\n${parsed.text.trimEnd()}"
@@ -184,7 +196,7 @@ object TabFile {
     fun read(text: String): ImportedTab {
         val normalized = normalize(text).removePrefix(BYTE_ORDER_MARK)
         val imported = when {
-            normalized.contains(CHORD_START) -> ImportedTab(normalized, null)
+            TabMarkupSyntax.hasTagStart(normalized) -> ImportedTab(normalized, null)
             normalized.contains(UG_CHORD_START) || normalized.contains(TAB_START) -> ImportedTab(fromUgMarkup(normalized), null)
             isChordPro(normalized) -> fromChordPro(normalized)
             else -> ImportedTab(fromUgMarkup(fromPlainText(normalized)), null)
@@ -223,7 +235,10 @@ object TabFile {
 
     private fun isChordPro(text: String): Boolean = text.lineSequence().any { line ->
         CHORDPRO_DIRECTIVE.matches(line) ||
-            (TabMarkupSyntax.sectionName(line) == null && CHORDPRO_CHORD.findAll(line).any { ChordSimplifier.parse(it.groupValues[1]) != null })
+            CHORDPRO_CHORD.findAll(line).any {
+                val name = it.groupValues[1]
+                name.startsWith('*') || (TabMarkupSyntax.sectionName(line) == null && ChordSimplifier.parse(WrittenChord.englishName(name)) != null)
+            }
     }
 
     /**
@@ -236,18 +251,16 @@ object TabFile {
         val out = StringBuilder()
         var lastIndex = 0
         TAB_BLOCK.findAll(normalized).forEach { match ->
-            out.append(fromUgChords(normalized.substring(lastIndex, match.range.first)))
+            out.append(convertUgChordTags(normalized.substring(lastIndex, match.range.first)))
             out.append(TAB_START).append(fromUgTabBlock(match.groupValues[1])).append(TAB_END)
             lastIndex = match.range.last + 1
         }
-        out.append(fromUgChords(normalized.substring(lastIndex)))
+        out.append(convertUgChordTags(normalized.substring(lastIndex)))
         return out.toString()
     }
 
-    private fun fromUgChords(text: String): String = UG_CHORD.replace(text) { TabMarkupSyntax.chordTag(it.groupValues[1]) }
-
     /** Whether [line] has `[ch]` tags and nothing else but spaces */
-    private fun isUgChordLine(line: String): Boolean = line.contains(UG_CHORD_START) && UG_CHORD.replace(line, "").isBlank()
+    private fun isUgChordLine(line: String): Boolean = line.contains(UG_CHORD_START) && UG_CHORD_TAG_REGEX.replace(line, "").isBlank()
 
     private fun fromUgTabBlock(block: String): String {
         val lines = block.split('\n')
@@ -256,7 +269,7 @@ object TabFile {
         while (i < lines.size) {
             val line = lines[i]
             if (!isUgChordLine(line)) {
-                out.add(fromUgChords(line))
+                out.add(convertUgChordTags(line))
                 i++
                 continue
             }
@@ -264,7 +277,7 @@ object TabFile {
             val next = lines.getOrNull(i + 1)
             if (next != null && next.isNotBlank() && !isUgChordLine(next)) {
                 // the chords are played on the line below them
-                out.add(TabMarkup.serializeLine(ChordLine(fromUgChords(next), chords)))
+                out.add(TabMarkup.serializeLine(ChordLine(convertUgChordTags(next), chords)))
                 i += 2
             } else {
                 out.add(TabMarkup.serializeLine(ChordLine("", chords)))
@@ -283,7 +296,7 @@ object TabFile {
         val chords = mutableListOf<PlacedChord>()
         var column = 0
         var lastEnd = 0
-        UG_CHORD.findAll(line).forEach { match ->
+        UG_CHORD_TAG_REGEX.findAll(line).forEach { match ->
             column += match.range.first - lastEnd
             val name = match.groupValues[1]
             chords.add(PlacedChord(column, name))
@@ -363,7 +376,7 @@ object TabFile {
         if (isChord(it.value)) UG_CHORD_START + it.value + UG_CHORD_END else it.value
     }
 
-    private fun isChord(token: String): Boolean = ChordSimplifier.parse(token) != null
+    private fun isChord(token: String): Boolean = ChordSimplifier.parse(WrittenChord.englishName(token)) != null
 
     /**
      * A ChordPro file as app markup. Lines with chords go in `[tab]` blocks with each chord before the character it's
@@ -431,7 +444,8 @@ object TabFile {
     }
 
     /** Whether [line] is a heading like `[Chorus]`, and not a chord by itself in brackets (`[Am]`) */
-    private fun isSectionHeader(line: String): Boolean = TabMarkupSyntax.sectionName(line)?.let { ChordSimplifier.parse(it) == null } == true
+    private fun isSectionHeader(line: String): Boolean =
+        TabMarkupSyntax.sectionName(line)?.let { !it.startsWith('*') && ChordSimplifier.parse(WrittenChord.englishName(it)) == null } == true
 
     private fun chordProLyricLine(line: String): ChordLine {
         val text = StringBuilder()
@@ -439,12 +453,14 @@ object TabFile {
         var lastEnd = 0
         CHORDPRO_CHORD.findAll(line).forEach { match ->
             text.append(line, lastEnd, match.range.first)
-            // [*text] is an annotation rather than a chord, but it's shown the same way
-            val name = match.groupValues[1].removePrefix("*").trim()
+            val token = match.groupValues[1]
+            val notation = token.startsWith('*')
+            val name = token.removePrefix("*").trim()
             when {
-                // a heading in a line of text, like "[Chorus] (play loud)", rather than a chord
-                ChordSimplifier.parse(name) == null && WORD_IN_BRACKETS.containsMatchIn(name) -> text.append(match.value)
-                name.isNotEmpty() -> chords.add(PlacedChord(text.length, name))
+                // A heading in a line of text, like "[Chorus] (play loud)", rather than a chord.
+                !notation && ChordSimplifier.parse(WrittenChord.englishName(name)) == null && WORD_IN_BRACKETS.containsMatchIn(name) ->
+                    text.append(match.value)
+                name.isNotEmpty() -> chords.add(PlacedChord(text.length, name, notation = notation))
             }
             lastEnd = match.range.last + 1
         }

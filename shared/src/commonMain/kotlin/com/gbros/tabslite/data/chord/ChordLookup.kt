@@ -39,8 +39,9 @@ object ChordLookup {
      * (C7sus and C7sus4 are both C7sus4). A chord it has no kind for is looked up as it's written.
      */
     fun lookupName(chord: String): String {
-        val parsed = parse(chord) ?: return chord.trim()
-        val kind = parsed.kind ?: return chord.trim()
+        val name = WrittenChord.englishName(chord)
+        val parsed = parse(name) ?: return name
+        val kind = parsed.kind ?: return name
         return parsed.root + kind + (parsed.bass?.let { "/$it" } ?: "")
     }
 
@@ -50,8 +51,9 @@ object ChordLookup {
      * then what simplifying chords would make it. Empty if it isn't a chord name.
      */
     fun simplerNames(chord: String): List<String> {
+        val name = WrittenChord.englishName(chord)
         val names = mutableListOf<String>()
-        parse(chord)?.let { parsed ->
+        parse(name)?.let { parsed ->
             parsed.kind?.let { names += parsed.root + it }
             val third = parsed.notes.intervals.getOrNull(1)
             names += notesByKind.entries
@@ -60,14 +62,13 @@ object ChordLookup {
                 .sortedWith(compareByDescending<Map.Entry<String, Set<Int>>> { it.value.size }.thenByDescending { third in it.value })
                 .map { parsed.root + it.key }
         }
-        ChordSimplifier.parse(chord)?.let { simplified ->
+        ChordSimplifier.parse(name)?.let { simplified ->
             names += generateSequence(simplified.quality) { it.fallback }.map { lookupName(simplified.root + it.suffix) }
         }
         return names.distinct() - lookupName(chord)
     }
 
-    private fun parse(chord: String): Parsed? {
-        val name = chord.trim()
+    private fun parse(name: String): Parsed? {
         val notes = PianoChord.notes(name) ?: return null
         val root = noteName(name, 0) ?: return null
         val bass = if (notes.bass == null || notes.bass == notes.root) null else noteName(name, name.lastIndexOf('/') + 1)

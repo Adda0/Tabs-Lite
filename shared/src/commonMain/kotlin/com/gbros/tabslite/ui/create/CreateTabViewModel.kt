@@ -36,6 +36,7 @@ import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.chordTag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -711,11 +712,10 @@ class CreateTabViewModel(
     override fun tuningSheetClosed() = form.update { it.copy(tuningRequest = null) }
 
     override fun insertChord(chord: String) {
-        // braces or line breaks in the name would break its markup (`{ch:A}}`)
         val name = sanitizeChordName(chord)
         if (name.isEmpty()) return
 
-        val textToInsert = "{ch:$name}"
+        val textToInsert = chordTag(name)
         val selection = markup.value.selection
         val newText = content.replaceRange(selection.min, selection.max, textToInsert)
         setContent(newText, cursor = selection.min + textToInsert.length)

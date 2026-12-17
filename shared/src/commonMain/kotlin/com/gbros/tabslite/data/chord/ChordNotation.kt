@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.chord
 
+import com.gbros.tabslite.data.tab.splitChordDecorationPrefix
+
 /**
  * How chord and note names are shown. Only changes what's drawn: tabs, transposing, and chord
  * lookups always use English names.
@@ -27,11 +29,15 @@ enum class ChordNotation {
      */
     fun display(chord: String): String {
         if (this == English) return chord
-        return chord.split('/').joinToString("/") { displayPart(it) }
+        return chord.split('/').joinToString("/") {
+            val (prefix, name) = splitChordDecorationPrefix(it)
+            prefix + displayPart(name)
+        }
     }
 
     private fun displayPart(part: String): String {
-        val letter = part.firstOrNull() ?: return part
+        val written = part.firstOrNull() ?: return part
+        val letter = if (written == 'H') 'B' else written
         if (letter !in NATURALS) return part
         val accidental = part.getOrNull(1)?.takeIf { it == '#' || it == 'b' }
         val rootLength = if (accidental == null) 1 else 2

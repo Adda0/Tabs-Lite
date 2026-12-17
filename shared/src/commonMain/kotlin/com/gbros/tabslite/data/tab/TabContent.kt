@@ -1,17 +1,17 @@
 package com.gbros.tabslite.data.tab
 
-import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
+import com.gbros.tabslite.data.chord.WrittenChord
 
 /**
  * Tab content (with `{ch:...}` chord tags) split into blocks to show, each a [TabText] with its
  * chords and links marked. Links have no click handler of their own, so they open with the
  * screen's `LocalUriHandler`.
  *
- * Chord spans and [chords] always hold English names; [notation] only sets the width kept
- * for inline chords, so it matches the name drawn over it.
+ * Chord spans hold the written names; [chords] contains their lookup names, without notation
+ * marks or hints.
  */
 class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
     val contentBlocks: List<TabContentBlock>
@@ -53,24 +53,31 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
      */
     private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, inline: Boolean) {
         var index = 0 // how much of the content has been appended
-        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(content)) {
+        for (tag in TabMarkupSyntax.CHORD_ROW_TAG.findAll(content)) {
             append(content.substring(index, tag.range.first))
             index = tag.range.last + 1
 
-            val name = tag.groupValues[1]
-            chordNames.add(name)
+            val escaped = tag.groups[2]?.value
+            val hint = tag.value.startsWith(TabMarkupSyntax.HINT_START)
+            val name = if (escaped == null) tag.groupValues[1] else notationMarkText(escaped)
+            if (escaped == null && !hint) chordNames.add(WrittenChord.englishName(name))
             if (inline) {
-                chord(name, inline = true) {
+                chord(name, inline = true, notation = escaped != null, hint = hint) {
                     // room for the chord's button, so the text around it isn't under it
-                    mark(TextMark.Hidden) { append(notation.display(name)) }
+                    mark(TextMark.Hidden) { append(if (escaped == null) notation.display(name) else name) }
                     append("  ") // the button's padding
                 }
             } else {
-                // the chord goes on the character after its tag, or on a space if another tag or
-                // nothing follows it
-                val next = content.getOrNull(index)
-                val under = if (next == null || next == '{') ' ' else next.also { index++ }
-                chord(name, inline = false) { append(under) }
+                // Adjacent tags share an anchor without inserting spaces into the lyrics.
+                chord(name, inline = false, notation = escaped != null, hint = hint) {
+                    when {
+                        index == content.length -> append(' ')
+                        content.startsWith(TabMarkupSyntax.CHORD_START, index) ||
+                            content.startsWith(TabMarkupSyntax.HINT_START, index) ||
+                            content.startsWith(TabMarkupSyntax.NOTATION_START, index) -> Unit
+                        else -> append(content[index++])
+                    }
+                }
             }
         }
         append(content.substring(index))
@@ -82,8 +89,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
          * Chords are written with flats if [useFlats], otherwise with sharps.
          */
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
-            TabMarkupSyntax.CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
-                TabMarkupSyntax.chordTag(Chord.transposeChord(it.groupValues[1], halfSteps, useFlats))
+            TabMarkupSyntax.CHORD_ROW_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
+                val name = it.groups[1]?.value ?: return@replace it.value
+                TabMarkupSyntax.chordTag(WrittenChord.transpose(name, halfSteps, useFlats), it.value.startsWith(TabMarkupSyntax.HINT_START))
             }
 
         /**
@@ -95,13 +103,16 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         fun simplify(content: String, profile: ChordProfile): String =
             content.split('\n').joinToString("\n") { line ->
                 var previous: String? = null
-                TabMarkupSyntax.CHORD_TAG.replace(line) {
-                    val chord = ChordSimplifier.simplify(it.groupValues[1], profile)
-                    if (profile.removeRepeats && chord == previous) {
+                TabMarkupSyntax.CHORD_ROW_TAG.replace(line) {
+                    val written = it.groups[1]?.value ?: return@replace it.value
+                    val name = WrittenChord.englishName(written)
+                    val chord = ChordSimplifier.simplify(name, profile)
+                    val hint = it.value.startsWith(TabMarkupSyntax.HINT_START)
+                    if (profile.removeRepeats && !hint && chord == previous) {
                         ""
                     } else {
-                        previous = chord
-                        TabMarkupSyntax.chordTag(chord)
+                        if (!hint) previous = chord
+                        TabMarkupSyntax.chordTag(if (chord == name) written else chord, hint)
                     }
                 }
             }

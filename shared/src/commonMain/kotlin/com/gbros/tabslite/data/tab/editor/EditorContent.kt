@@ -45,7 +45,8 @@ data class EditorContent(val lines: List<DocLine>) {
      * The distinct chord names used anywhere, in order of first appearance
      */
     val usedChords: List<String>
-        get() = lines.flatMap { (it.line as? ChordLine)?.chords.orEmpty().map { chord -> chord.name } }.distinct()
+        get() = lines.asSequence().flatMap { (it.line as? ChordLine)?.chords.orEmpty() }
+            .filterNot { it.notation || it.hint }.map { it.name }.distinct().toList()
 
     /**
      * The text of a section, its lines joined with line breaks
@@ -99,7 +100,8 @@ data class EditorContent(val lines: List<DocLine>) {
         val cleanName = sanitizeChordName(name)
         if (cleanName.isEmpty()) return this
         return updateChordLine(line) {
-            if (chordIndex !in it.chords.indices) it else it.copy(chords = it.chords.mapIndexed { i, c -> if (i == chordIndex) c.copy(name = cleanName) else c })
+            if (chordIndex !in it.chords.indices || it.chords[chordIndex].notation) it
+            else it.copy(chords = it.chords.mapIndexed { i, c -> if (i == chordIndex) c.copy(name = cleanName) else c })
         }
     }
 

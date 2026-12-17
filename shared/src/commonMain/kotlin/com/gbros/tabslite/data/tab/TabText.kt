@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tab
 
+import com.gbros.tabslite.data.chord.ChordNotation
 import kotlin.math.max
 import kotlin.math.min
 
@@ -48,10 +49,10 @@ data class TabText(
         }
 
         /** Mark the text [content] appends as [chord] */
-        fun chord(chord: String, inline: Boolean, content: Builder.() -> Unit): Builder = apply {
+        fun chord(chord: String, inline: Boolean, notation: Boolean = false, hint: Boolean = false, content: Builder.() -> Unit): Builder = apply {
             val start = text.length
             content()
-            chords.add(ChordSpan(start, text.length, chord, inline))
+            chords.add(ChordSpan(start, text.length, chord, inline, notation, hint))
         }
 
         /** Mark the text [content] appends with [mark] */
@@ -85,9 +86,18 @@ data class TabText(
  * the chord name as shown, marked [TextMark.Hidden], and a non-breaking space for the button's
  * padding.
  *
- * @param chord The chord's English name, whatever notation it's shown in
+ * @param chord The written chord name, or the literal text of a notation mark.
  */
-data class ChordSpan(val start: Int, val end: Int, val chord: String, val inline: Boolean)
+data class ChordSpan(
+    val start: Int,
+    val end: Int,
+    val chord: String,
+    val inline: Boolean,
+    val notation: Boolean = false,
+    val hint: Boolean = false,
+) {
+    fun display(chordNotation: ChordNotation): String = if (notation) chord else chordNotation.display(chord)
+}
 
 /** A link in a [TabText] to [url], which always has a scheme */
 data class LinkSpan(val start: Int, val end: Int, val url: String)

@@ -1,9 +1,11 @@
 package com.gbros.tabslite.data.tab.editor
 
+import com.gbros.tabslite.data.tab.sanitizeChordNameForTag
+
 /**
  * Remove characters that would break the chord markup from a chord name.
  */
-fun sanitizeChordName(name: String): String = name.filterNot { it == '{' || it == '}' || it == '\n' || it == '\r' }.trim()
+fun sanitizeChordName(name: String): String = sanitizeChordNameForTag(name.filterNot { it == '\n' || it == '\r' }.trim())
 
 /**
  * Where [oldText] was edited to make [newText]: the lengths of the longest start and (not overlapping it) end the

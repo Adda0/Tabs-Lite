@@ -26,7 +26,6 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
-import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordLookup
@@ -39,6 +38,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
+import com.gbros.tabslite.data.chord.WrittenChord
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
@@ -870,7 +870,7 @@ class TabViewModel(
         tuning,
     ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
         if (tuning == null) {
-            flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() }))
+            flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(WrittenChord.englishName(it))?.firstOrNull() }))
         } else {
             downloadChords(chords, tuning)
             tabs.observeFirstChordVariations(chords, tuning).map { PinnedChords(variations = it) }
@@ -883,7 +883,11 @@ class TabViewModel(
     ) { chord, tuning -> chord to tuning }.flatMapLatest { (chord, tuning) ->
         when {
             chord == null -> flowOf(null)
-            tuning == null -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
+            tuning == null -> flowOf(ChordDetailsUiState(
+                chord,
+                pianoVoicings = PianoChord.voicings(WrittenChord.englishName(chord)).orEmpty(),
+                loadingState = LoadingState.Success,
+            ))
             else -> fretted(chord, tuning)
         }
     }.flowOn(ioDispatcher)
@@ -1942,7 +1946,7 @@ class TabViewModel(
     fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
         UsageMetrics.tabUseFlatsToggled(useFlats, from.metricName)
         // transposing by 0 writes the chord with the right accidental
-        screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
+        screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> WrittenChord.transpose(chord, 0, useFlats) }) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
         sendToTv(CastCommand.UseFlats(useFlats))
     }

@@ -256,7 +256,7 @@ fun DocumentEditor(
  * A chord drawn above the text: the [chordIndex]th chord of document line [line], above character [anchor] of the
  * section's text, or [extraColumns] characters past it when it's past the end of its line
  */
-private data class ChordMark(val line: Int, val chordIndex: Int, val name: String, val anchor: Int, val extraColumns: Int)
+private data class ChordMark(val line: Int, val chordIndex: Int, val name: String, val anchor: Int, val extraColumns: Int, val notation: Boolean)
 
 private fun chordMarks(content: EditorContent, section: EditorSection): List<ChordMark> {
     val marks = mutableListOf<ChordMark>()
@@ -265,7 +265,7 @@ private fun chordMarks(content: EditorContent, section: EditorSection): List<Cho
         val editorLine = content.lines[line].line
         (editorLine as? ChordLine)?.chords?.forEachIndexed { index, chord ->
             val column = chord.offset.coerceAtMost(editorLine.text.length)
-            marks += ChordMark(line, index, chord.name, lineStart + column, chord.offset - column)
+            marks += ChordMark(line, index, chord.name, lineStart + column, chord.offset - column, chord.notation)
         }
         lineStart += editorLine.text.length + 1
     }
@@ -373,12 +373,13 @@ private fun ChordTextField(
                     }
                     ChordMenuButton(
                         name = mark.name,
+                        notation = mark.notation,
                         onDrag = { dragged -> dropTarget = dragged?.let(::targetOf) },
                         onDrop = { dragged ->
                             dropTarget = null
                             targetOf(dragged)?.let { onDropChord(mark.line, mark.chordIndex, positionOf(currentText, section.start, it)) }
                         },
-                        onChange = { onChangeChord(mark.line, mark.chordIndex, mark.name) },
+                        onChange = if (mark.notation) null else { { onChangeChord(mark.line, mark.chordIndex, mark.name) } },
                         onMoveLeft = { onMoveChord(mark.line, mark.chordIndex, -1) },
                         onMoveRight = { onMoveChord(mark.line, mark.chordIndex, 1) },
                         onDelete = { onDeleteChord(mark.line, mark.chordIndex) },
@@ -514,9 +515,10 @@ private fun StaffField(
 @Composable
 private fun ChordMenuButton(
     name: String,
+    notation: Boolean,
     onDrag: (dragged: Offset?) -> Unit,
     onDrop: (dragged: Offset) -> Unit,
-    onChange: () -> Unit,
+    onChange: (() -> Unit)?,
     onMoveLeft: () -> Unit,
     onMoveRight: () -> Unit,
     onDelete: () -> Unit,
@@ -557,13 +559,15 @@ private fun ChordMenuButton(
                 translationY = dragged?.y ?: 0f
             }
     ) {
-        ChordButton(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, onClick = { menuExpanded = true })
+        ChordButton(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, notation = notation, onClick = { menuExpanded = true })
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(id = R.string.action_change_chord)) },
-                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                onClick = { menuExpanded = false; onChange() }
-            )
+            if (onChange != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(id = R.string.action_change_chord)) },
+                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    onClick = { menuExpanded = false; onChange() }
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(id = R.string.action_move_chord_left)) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },

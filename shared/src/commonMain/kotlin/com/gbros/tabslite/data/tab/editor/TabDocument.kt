@@ -62,7 +62,7 @@ data class RawLine(override val text: String) : EditorLine
  * A chord drawn above the character at [offset] in a [ChordLine]'s text. An offset at or beyond the end of the text
  * places the chord after the last character.
  */
-data class PlacedChord(val offset: Int, val name: String)
+data class PlacedChord(val offset: Int, val name: String, val notation: Boolean = false, val hint: Boolean = false)
 
 /**
  * Which editor the create-tab Content page shows: the visual (chords above lyrics) editor or the raw markup editor.

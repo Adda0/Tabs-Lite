@@ -84,7 +84,18 @@ class TabMarkupSyntaxTest {
     fun aLineIsWrittenBackWithItsChordTags() {
         val line = "{ch:C}Hello {ch:G/B}world"
         assertEquals(line, TabMarkup.serializeLine(TabMarkup.parseLine(line)))
-        assertEquals("[C]Hello [G/B]world", TabMarkup.serializeLine(TabMarkup.parseLine(line)) { "[$it]" })
+        assertEquals("[C]Hello [G/B]world", TabMarkup.serializeLine(TabMarkup.parseLine(line)) { "[${it.name}]" })
+    }
+
+    @Test
+    fun writtenChordsHintsAndNotationKeepTheirOffsetsAndTags() {
+        val line = "{ch:{G}}Hi{nt:\\}} {ch~:(Hmi)}world"
+        val parsed = TabMarkup.parseLine(line)
+        assertEquals(
+            ChordLine("Hi world", listOf(PlacedChord(0, "{G}"), PlacedChord(2, "}", notation = true), PlacedChord(3, "(Hmi)", hint = true))),
+            parsed,
+        )
+        assertEquals(line, TabMarkup.serializeLine(parsed))
     }
 
     @Test
