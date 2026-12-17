@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
+import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabSettings
 import kotlin.time.Clock
 
@@ -27,13 +28,14 @@ const val DATABASE_NAME = "local-tabs-db"
 
 /**
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
- * in androidMain) with [MIGRATIONS].
+ * in androidMain) with [MIGRATIONS]. This fork's versions are upstream's plus 100 (see ForkMigrations.kt).
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 25)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, TabLocalData::class, PlayHistory::class], version = 125)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
+    abstract fun localDataAccess(): LocalDataAccess
 
     // The bulk writes below use multi-row statements instead of Room's list @Insert/@Update/@Upsert,
     // which run one statement per row. Sentry reports those startup writes as N+1 queries.
@@ -78,6 +80,12 @@ abstract class AppDatabase : RoomDatabase() {
     }
 
     companion object {
+        /**
+         * Every migration of this fork's database: upstream's ([UPSTREAM_MIGRATIONS]) with the fork's
+         * own versions in between (see [withForkMigrations])
+         */
+        val MIGRATIONS: Array<Migration> by lazy { withForkMigrations(UPSTREAM_MIGRATIONS) }
+
         // older SQLite versions (before Android 11) allow at most 999 bound parameters per statement
         private const val MAX_BOUND_PARAMETERS = 999
 
@@ -499,7 +507,7 @@ abstract class AppDatabase : RoomDatabase() {
          * connection, so the same migrations work with Android's SQLite (Room's compatibility mode
          * passes them a connection over the framework database) and with a bundled SQLite driver.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(
+        private val UPSTREAM_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,

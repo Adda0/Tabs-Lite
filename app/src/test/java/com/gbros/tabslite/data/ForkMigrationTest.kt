@@ -1,0 +1,127 @@
+package com.gbros.tabslite.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The tables of this fork's version 29, the last before it followed upstream's versions: version
+ * 16's, with the fork's per-song columns on `tabs` and its play history
+ */
+internal fun SQLiteDatabase.createForkVersion29Tables() {
+    execSQL(
+        "CREATE TABLE tabs (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL DEFAULT '', song_name TEXT NOT NULL DEFAULT '', " +
+            "song_genre TEXT NOT NULL DEFAULT '', artist_name TEXT NOT NULL DEFAULT '', artist_id TEXT NOT NULL DEFAULT '', " +
+            "type TEXT NOT NULL DEFAULT '', part TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 0, " +
+            "votes INTEGER NOT NULL DEFAULT 0, rating REAL NOT NULL DEFAULT 0.0, date INTEGER NOT NULL DEFAULT 0, " +
+            "status TEXT NOT NULL DEFAULT '', tab_access_type TEXT NOT NULL DEFAULT 'public', tonality_name TEXT NOT NULL DEFAULT '', " +
+            "version_description TEXT NOT NULL DEFAULT '', verified INTEGER NOT NULL DEFAULT 0, versions_count INTEGER NOT NULL DEFAULT 1, " +
+            "recommended TEXT NOT NULL DEFAULT '', difficulty TEXT NOT NULL DEFAULT 'novice', tuning TEXT NOT NULL DEFAULT 'E A D G B E', " +
+            "capo INTEGER NOT NULL DEFAULT 0, contributor_user_id TEXT NOT NULL DEFAULT '', " +
+            "contributor_user_name TEXT NOT NULL DEFAULT 'Unregistered', content TEXT NOT NULL DEFAULT '', is_tab_ml INTEGER NOT NULL DEFAULT 0, " +
+            "two_column_view INTEGER NOT NULL DEFAULT 0, text_size_sp REAL DEFAULT NULL, default_transpose INTEGER NOT NULL DEFAULT 0, " +
+            "favorite_transpose INTEGER DEFAULT NULL, original_transpose INTEGER NOT NULL DEFAULT 0, tempo TEXT NOT NULL DEFAULT '', " +
+            "rhythm TEXT NOT NULL DEFAULT '', favorite_transposes TEXT NOT NULL DEFAULT '', current_capo INTEGER DEFAULT NULL, " +
+            "autoscroll_slider REAL DEFAULT NULL, tags TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '', " +
+            "two_column_view_set INTEGER NOT NULL DEFAULT 0, song_description TEXT NOT NULL DEFAULT '')"
+    )
+    execSQL(
+        "CREATE TABLE chord_variation (id TEXT NOT NULL, chord_id TEXT NOT NULL, note_chord_markers TEXT NOT NULL, " +
+            "open_chord_markers TEXT NOT NULL, muted_chord_markers TEXT NOT NULL, bar_chord_markers TEXT NOT NULL, " +
+            "instrument TEXT NOT NULL DEFAULT 'Guitar', PRIMARY KEY(id))"
+    )
+    execSQL(
+        "CREATE TABLE playlist (id INTEGER NOT NULL, user_created INTEGER NOT NULL, title TEXT NOT NULL, " +
+            "date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL, description TEXT NOT NULL, PRIMARY KEY(id))"
+    )
+    execSQL(
+        "CREATE TABLE playlist_entry (entry_id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, tab_id TEXT NOT NULL, " +
+            "next_entry_id INTEGER, prev_entry_id INTEGER, date_added INTEGER NOT NULL, transpose INTEGER NOT NULL, PRIMARY KEY(entry_id))"
+    )
+    execSQL("CREATE TABLE preferences (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+    execSQL("CREATE TABLE search_suggestions (query TEXT PRIMARY KEY NOT NULL, suggested_searches TEXT NOT NULL)")
+    execSQL("CREATE TABLE play_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tab_id TEXT NOT NULL, played_at INTEGER NOT NULL)")
+    execSQL("CREATE INDEX index_play_history_tab_id ON play_history (tab_id)")
+}
+
+/**
+ * Upgrading a database of this fork's version 29 to upstream's schema plus the fork's tables (see
+ * ForkMigrations.kt), the way the app opens it
+ */
+@RunWith(RobolectricTestRunner::class)
+class ForkMigrationTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val file = context.getDatabasePath("fork-migration-test.db")
+    private var database: AppDatabase? = null
+
+    @After
+    fun close() {
+        database?.close()
+        context.deleteDatabase(file.name)
+    }
+
+    private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
+        .addMigrations(*AppDatabase.MIGRATIONS)
+        .allowMainThreadQueries()
+        .build()
+        .also { database = it }
+
+    private fun savedVersion29(fill: SQLiteDatabase.() -> Unit) {
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.createForkVersion29Tables()
+            db.fill()
+            db.version = 29
+        }
+    }
+
+    @Test
+    fun perSongChoicesAndSongFileHeadersMoveOutOfTheTabsTable() = runBlocking {
+        savedVersion29 {
+            execSQL(
+                "INSERT INTO tabs (id, song_name, recommended, content, two_column_view, two_column_view_set, text_size_sp, " +
+                    "default_transpose, favorite_transpose, favorite_transposes, current_capo, original_transpose, tempo, rhythm, " +
+                    "autoscroll_slider, tags, language, song_description) VALUES ('local-1', 'Song', '[]', '{ch:Am}', 3, 1, 18.5, " +
+                    "2, -1, '-1@2,3', 2, 5, '3/4', 'D DU', 0.25, 'folk,camp', 'cz', 'An old one')"
+            )
+            // a song with nothing of its own keeps no row
+            execSQL("INSERT INTO tabs (id, song_name, recommended, two_column_view) VALUES ('7567-2', 'Other', '[]', 1)")
+            // the fork's Local Files playlist (-3), below upstream's special playlists
+            execSQL("INSERT INTO playlist VALUES (-3, 0, 'Local Files', 1, 1, '')")
+            execSQL("INSERT INTO playlist_entry VALUES (1, -3, 'local-1', NULL, NULL, 5, 0)")
+            execSQL("INSERT INTO play_history (tab_id, played_at) VALUES ('local-1', 1000)")
+        }
+
+        val db = open()
+        val local = db.localDataAccess().getTabLocalData("local-1")!!
+        assertEquals(3, local.columnCount)
+        assertEquals(true, local.columnCountSet)
+        assertEquals(2, local.defaultTranspose)
+        assertEquals(-1, local.favoriteTranspose)
+        assertEquals("-1@2,3", local.favoriteTransposes)
+        assertEquals(2, local.currentCapo)
+        assertEquals(5, local.originalTranspose)
+        assertEquals("3/4", local.tempo)
+        assertEquals("D DU", local.rhythm)
+        assertEquals("folk,camp", local.tags)
+        assertEquals("cz", local.language)
+        assertEquals("An old one", local.description)
+        assertNull(db.localDataAccess().getTabLocalData("7567-2"))
+
+        val settings = db.dataAccess().getTabSettings("local-1")!!
+        assertEquals(18.5f, settings.fontSizeSp)
+        assertEquals(0.25f, settings.autoscrollSliderPosition)
+        assertNull(db.dataAccess().getTabSettings("7567-2"))
+
+        assertEquals("{ch:Am}", db.dataAccess().getTabInstance("local-1").content)
+        assertEquals(listOf(1), db.dataAccess().getAllEntriesInPlaylist(-3).map { it.entryId })
+    }
+}

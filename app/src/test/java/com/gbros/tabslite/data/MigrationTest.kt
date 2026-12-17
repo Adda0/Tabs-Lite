@@ -98,44 +98,11 @@ class MigrationTest {
         )
     }
 
-    /**
-     * The tables of version 17: playlists, per-tab settings and chord shapes, before playlist sync.
-     * The playlist ID has no AUTOINCREMENT, so a deleted playlist's ID can be used again.
-     */
-    private fun SQLiteDatabase.createVersion17Tables() {
-        execSQL(
-            "CREATE TABLE tabs (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL DEFAULT '', song_name TEXT NOT NULL DEFAULT '', " +
-                "song_genre TEXT NOT NULL DEFAULT '', artist_name TEXT NOT NULL DEFAULT '', artist_id TEXT NOT NULL DEFAULT '', " +
-                "type TEXT NOT NULL DEFAULT '', part TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 0, " +
-                "votes INTEGER NOT NULL DEFAULT 0, rating REAL NOT NULL DEFAULT 0.0, date INTEGER NOT NULL DEFAULT 0, " +
-                "status TEXT NOT NULL DEFAULT '', tab_access_type TEXT NOT NULL DEFAULT 'public', tonality_name TEXT NOT NULL DEFAULT '', " +
-                "version_description TEXT NOT NULL DEFAULT '', verified INTEGER NOT NULL DEFAULT 0, versions_count INTEGER NOT NULL DEFAULT 1, " +
-                "recommended TEXT NOT NULL DEFAULT '', difficulty TEXT NOT NULL DEFAULT 'novice', tuning TEXT NOT NULL DEFAULT 'E A D G B E', " +
-                "capo INTEGER NOT NULL DEFAULT 0, contributor_user_id TEXT NOT NULL DEFAULT '', " +
-                "contributor_user_name TEXT NOT NULL DEFAULT 'Unregistered', content TEXT NOT NULL DEFAULT '', is_tab_ml INTEGER NOT NULL DEFAULT 0)"
-        )
-        execSQL(
-            "CREATE TABLE chord_variation (id TEXT NOT NULL, chord_id TEXT NOT NULL, note_chord_markers TEXT NOT NULL, " +
-                "open_chord_markers TEXT NOT NULL, muted_chord_markers TEXT NOT NULL, bar_chord_markers TEXT NOT NULL, " +
-                "instrument TEXT NOT NULL DEFAULT 'Guitar', PRIMARY KEY(id))"
-        )
-        execSQL(
-            "CREATE TABLE playlist (id INTEGER NOT NULL, user_created INTEGER NOT NULL, title TEXT NOT NULL, " +
-                "date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL, description TEXT NOT NULL, PRIMARY KEY(id))"
-        )
-        execSQL(
-            "CREATE TABLE playlist_entry (entry_id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, tab_id TEXT NOT NULL, " +
-                "next_entry_id INTEGER, prev_entry_id INTEGER, date_added INTEGER NOT NULL, transpose INTEGER NOT NULL, PRIMARY KEY(entry_id))"
-        )
-        execSQL("CREATE TABLE preferences (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
-        execSQL("CREATE TABLE search_suggestions (query TEXT PRIMARY KEY NOT NULL, suggested_searches TEXT NOT NULL)")
-        execSQL("CREATE TABLE tab_settings (tab_id TEXT PRIMARY KEY NOT NULL, font_size_sp REAL, autoscroll_slider_position REAL)")
-    }
-
     @Test
     fun entriesLeftBehindByDeletedPlaylistsAreRemoved() = runBlocking {
-        saved(17) {
-            createVersion17Tables()
+        // this fork's version 29 stands in for upstream's 17 to 22, which its devices never had
+        saved(29) {
+            createForkVersion29Tables()
             execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]')")
             execSQL("INSERT INTO playlist VALUES (3, 1, 'Sunday set', 1, 2, '')")
             execSQL("INSERT INTO playlist_entry VALUES (1, 3, '7567-1', NULL, NULL, 5, 0)")
@@ -156,14 +123,13 @@ class MigrationTest {
 
     @Test
     fun playlistsFromBeforeSyncGetSyncIds() = runBlocking {
-        saved(17) {
-            createVersion17Tables()
-            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]')")
+        saved(29) {
+            createForkVersion29Tables()
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content, text_size_sp, autoscroll_slider) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]', 22.5, 0.4)")
             execSQL("INSERT INTO playlist VALUES (-1, 0, 'Favorites', 1, 1, '')")
             execSQL("INSERT INTO playlist VALUES (3, 1, 'Sunday set', 1, 2, 'for church')")
             execSQL("INSERT INTO playlist_entry VALUES (1, 3, '7567-1', NULL, NULL, 5, 2)")
             execSQL("INSERT INTO preferences VALUES ('useFlats', 'true')")
-            execSQL("INSERT INTO tab_settings VALUES ('7567-1', 22.5, 0.4)")
             execSQL("INSERT INTO chord_variation VALUES ('Am-1', 'Am', '[]', '[]', '[]', '[]', 'Guitar')")
             execSQL("INSERT INTO chord_variation VALUES ('Am-2', 'Am', '[]', '[]', '[]', '[]', 'Banjo')")
         }
