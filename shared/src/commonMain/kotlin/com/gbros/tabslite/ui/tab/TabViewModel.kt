@@ -48,6 +48,8 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
+import com.gbros.tabslite.data.tab.displayedContent
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -547,6 +549,9 @@ data class TabUiState(
      * The signed in account's email address, which the feedback form starts with, or null
      */
     val accountEmail: String? = null,
+    val sectionReferencesExpanded: Boolean = Settings().expandSectionReferences,
+    val chordHintsShown: Boolean = Settings().chordHints,
+    val tabViewMode: TabViewMode = Settings().tabViewMode,
 ) {
     /**
      * Whether the screen should be listening to the microphone: chord following is on and playing
@@ -796,17 +801,23 @@ class TabViewModel(
     private val transposeWrites = Mutex()
 
     /**
-     * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
-     * and simplifying chords
+     * The displayed tab, ready for rendering or export
      */
     private data class TransposedContent(val text: String, val content: TabContent, val notation: ChordNotation)
 
     private data class ContentOptions(
         val content: String,
         val transpose: Int,
+        val style: ContentStyle,
+    )
+
+    private data class ContentStyle(
         val useFlats: Boolean,
         val simplify: ChordProfile?,
         val notation: ChordNotation,
+        val expandReferences: Boolean,
+        val chordHints: Boolean,
+        val viewMode: TabViewMode,
     )
 
     private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
@@ -814,19 +825,26 @@ class TabViewModel(
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.localTranspose }.distinctUntilChanged(),
-        settings.observe { it.useFlats },
         combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
-            if (phone != null) phone.profile else settings.chordProfile(isPlus)
+            ContentStyle(
+                useFlats = settings.useFlats,
+                simplify = if (phone != null) phone.profile else settings.chordProfile(isPlus),
+                notation = settings.chordNotation,
+                expandReferences = settings.expandSectionReferences,
+                chordHints = settings.chordHints,
+                viewMode = settings.tabViewMode,
+            )
         }.distinctUntilChanged(),
-        settings.observe { it.chordNotation },
-    ) { source, localTranspose, useFlats, simplify, notation ->
-        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
-    }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation) ->
+    ) { source, localTranspose, style ->
+        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), style)
+    }.distinctUntilChanged().mapLatest { (content, transpose, style) ->
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
-        val transposedText = TabContent.transpose(content, transpose, useFlats)
-        val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
-        TransposedContent(text, TabContent(text, notation), notation)
+        val displayed = displayedContent(content, expandReferences = style.expandReferences, chordHints = style.chordHints)
+        val transposedText = TabContent.transpose(displayed, transpose, style.useFlats)
+        val simplified = style.simplify?.let { TabContent.simplify(transposedText, it) } ?: transposedText
+        val text = style.viewMode.apply(simplified)
+        TransposedContent(text, TabContent(text, style.notation), style.notation)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
@@ -1018,7 +1036,7 @@ class TabViewModel(
                 tab = source?.tab,
                 content = content?.contentBlocks.orEmpty(),
                 // until the content is stored, assume there are chords so the transpose controls don't flicker
-                hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
+                hasChords = content == null || source?.tab?.content.isNullOrBlank() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
                 songVersions = versions,
@@ -1039,6 +1057,9 @@ class TabViewModel(
         val signedInUid: String?,
         val email: String?,
         val playlists: List<Playlist>,
+        val sectionReferencesExpanded: Boolean,
+        val chordHintsShown: Boolean,
+        val tabViewMode: TabViewMode,
     )
 
     private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
@@ -1051,6 +1072,9 @@ class TabViewModel(
             signedInUid = uid,
             email = user?.email,
             playlists = allPlaylists,
+            sectionReferencesExpanded = settings.expandSectionReferences,
+            chordHintsShown = settings.chordHints,
+            tabViewMode = settings.tabViewMode,
         )
     }.distinctUntilChanged()
 
@@ -1101,8 +1125,8 @@ class TabViewModel(
         val signedIn = user.signedInUid != null
         val tab = tabPart.state.tab
         tabPart.state.copy(
-            // content means the tab loaded, even if a reload is in progress or failed
-            loadingState = if (tabPart.state.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
+            // a view mode can hide all the content of a loaded tab
+            loadingState = if (!tab?.content.isNullOrBlank()) LoadingState.Success else screen.loadingState,
             isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
@@ -1120,6 +1144,9 @@ class TabViewModel(
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
+            sectionReferencesExpanded = user.sectionReferencesExpanded,
+            chordHintsShown = user.chordHintsShown,
+            tabViewMode = user.tabViewMode,
             pageTurnerMode = user.pageTurnerMode,
             autoscroll = screen.autoscroll.copy(
                 mode = follow.mode,
@@ -1383,15 +1410,16 @@ class TabViewModel(
 
     /**
      * Write the tab to [exportFile] (a document the platform's file picker returned, see
-     * [DocumentFiles]) in [format], as it's shown (transposed, with chords simplified)
+     * [DocumentFiles]) in [format], with the current view mode, transposition and simplified chords
      */
     fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
         val artistName = tab?.artistName.orEmpty()
         val capo = tab?.capo ?: 0
-        val content = transposed.value?.text.orEmpty()
-        val notation = transposed.value?.notation ?: ChordNotation.English
+        val displayed = transposed.value
+        val content = displayed?.text.orEmpty()
+        val notation = displayed?.notation ?: ChordNotation.English
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
@@ -1487,7 +1515,7 @@ class TabViewModel(
      */
     fun onReload() {
         if (screen.value.reloading) return
-        load(forceReload = true, showResult = state.value.content.isNotEmpty())
+        load(forceReload = true, showResult = !state.value.tab?.content.isNullOrBlank())
     }
 
     /**
@@ -1963,6 +1991,18 @@ class TabViewModel(
      */
     fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
+    }
+
+    fun onSectionReferencesExpandedToggled(expand: Boolean) {
+        viewModelScope.launch { settings.setExpandSectionReferences(expand) }
+    }
+
+    fun onChordHintsToggled(show: Boolean) {
+        viewModelScope.launch { settings.setChordHints(show) }
+    }
+
+    fun onTabViewModeSelected(mode: TabViewMode) {
+        viewModelScope.launch { settings.setTabViewMode(mode) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {

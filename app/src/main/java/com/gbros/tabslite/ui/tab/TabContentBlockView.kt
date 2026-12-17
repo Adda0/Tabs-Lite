@@ -263,6 +263,7 @@ private fun ChordAnnotatedText(
                     fontFamily = textStyle.fontFamily,
                     fontSizeSp = textStyle.fontSize.value,
                     notation = annotation.notation,
+                    hint = annotation.hint,
                     inline = annotation.inline,
                     highlighted = highlighted,
                     // report where the chord being played is, so the tab can scroll to keep it in view

@@ -162,6 +162,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                   * Replaces the Back button, e.g. with the button that hides the list beside the tab
                   */
                  navigationIcon: (@Composable () -> Unit)? = null,
+                 displayOptions: @Composable (closeMenu: () -> Unit) -> Unit = {},
 ) {
     val currentContext = LocalContext.current
     // a TV has no apps to share with or files to pick, and the editor needs a touchscreen
@@ -300,6 +301,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                             toggleableState = ToggleableState(monospace)
                         },
                     )
+                    displayOptions { showMenu = false }
                     DropdownMenuItem(
                         text = {
                             Row {

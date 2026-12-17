@@ -59,6 +59,10 @@ data class Preference(
         /** The [FontStyle] tabs are shown in */
         const val FONT_STYLE: String = "FONT_STYLE"
 
+        const val EXPAND_SECTION_REFERENCES: String = "EXPAND_SECTION_REFERENCES"
+        const val CHORD_HINTS: String = "CHORD_HINTS"
+        const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
+
         /**
          * The [PageTurnerMode]: what a Bluetooth page turner or foot pedal press does on the tab
          * screen

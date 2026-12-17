@@ -225,6 +225,9 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         color = android.graphics.Color.BLACK
     }
+    // chord hints copied from another section, at approximate positions
+    val chordHintPaint = Paint(chordTextPaint).apply { color = android.graphics.Color.GRAY }
+    val monoChordHintPaint = Paint(monoChordPaint).apply { color = android.graphics.Color.GRAY }
     val monoCharWidthPerPoint = Paint(monoPaint).apply { textSize = 100f }.measureText("0") / 100f
 
     // the baseline of the last line drawn. The first line of content goes where it would after a line of chords and
@@ -252,6 +255,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
             val layout = layoutMonospaceBlock(lines, notation, monoCharWidthPerPoint, availableWidth, CONTENT_FONT_SIZE, MIN_MONOSPACE_FONT_SIZE)
             monoPaint.textSize = layout.fontSize
             monoChordPaint.textSize = layout.fontSize
+            monoChordHintPaint.textSize = layout.fontSize
             val charWidth = monoPaint.measureText("0")
             val maxColumns = (availableWidth / charWidth).toInt()
             // single-spaced unless there are chords to fit between the lines
@@ -261,13 +265,13 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
                 if (chunkIndex > 0) currentY += monoPaint.fontSpacing
                 for (line in chunk) {
                     nextLine(if (hasChords) monoPaint.fontSpacing * 2 else monoPaint.fontSpacing)
-                    drawMonospaceLine(canvas, line, leftMargin, currentY, charWidth, maxColumns, monoPaint, monoChordPaint, notation)
+                    drawMonospaceLine(canvas, line, leftMargin, currentY, charWidth, maxColumns, monoPaint, monoChordPaint, monoChordHintPaint, notation)
                 }
             }
         } else {
-            for (line in lines.flatMap { line -> wrapLine(line, availableWidth) { drawLine(null, it, 0f, 0f, contentPaint, chordTextPaint, notation) } }) {
+            for (line in lines.flatMap { line -> wrapLine(line, availableWidth) { drawLine(null, it, 0f, 0f, contentPaint, chordTextPaint, chordHintPaint, notation) } }) {
                 nextLine(contentPaint.fontSpacing * 2) // double spaced, with room for chords above the text
-                drawLine(canvas, line, leftMargin, currentY, contentPaint, chordTextPaint, notation)
+                drawLine(canvas, line, leftMargin, currentY, contentPaint, chordTextPaint, chordHintPaint, notation)
             }
         }
     }
@@ -289,11 +293,12 @@ private fun drawMonospaceLine(
     maxColumns: Int,
     textPaint: Paint,
     chordPaint: Paint,
+    hintPaint: Paint,
     notation: ChordNotation,
 ) {
     canvas.drawText(line.text, x, y, textPaint)
     monospaceChordColumns(line, notation, maxColumns).zip(line.chords) { column, chord ->
-        canvas.drawText(chord.display(notation), x + column * charWidth, y - textPaint.textSize, chordPaint)
+        canvas.drawText(chord.display(notation), x + column * charWidth, y - textPaint.textSize, if (chord.hint) hintPaint else chordPaint)
     }
 }
 
@@ -312,6 +317,7 @@ private fun drawLine(
     y: Float,
     contentPaint: Paint,
     chordTextPaint: Paint,
+    hintPaint: Paint,
     notation: ChordNotation,
 ): Float {
     val text = line.text
@@ -334,22 +340,23 @@ private fun drawLine(
         // The character in the main text that the chord is attached to
         val annotatedChar = text.substring(annotationStartInLine, annotationEndInLine)
         val chordText = annotation.display(notation)
+        val chordPaint = if (annotation.hint) hintPaint else chordTextPaint
 
         if (!annotation.inline) {
             // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it
             // so the chord stays above the character it belongs to
             currentX = maxOf(currentX, lastChordRightEdge)
-            canvas?.drawText(chordText, currentX, y - contentPaint.textSize, chordTextPaint)
-            chordsEnd = currentX + chordTextPaint.measureText(chordText)
-            lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
+            canvas?.drawText(chordText, currentX, y - contentPaint.textSize, chordPaint)
+            chordsEnd = currentX + chordPaint.measureText(chordText)
+            lastChordRightEdge = currentX + chordPaint.measureText("$chordText ")
 
             // Draw the annotated character(s) itself
             canvas?.drawText(annotatedChar, currentX, y, contentPaint)
             currentX += contentPaint.measureText(annotatedChar)
         } else {
             // An inline chord's text is its name, hidden under the chord: draw the chord in its place
-            canvas?.drawText(chordText, currentX, y, chordTextPaint)
-            currentX += chordTextPaint.measureText(chordText)
+            canvas?.drawText(chordText, currentX, y, chordPaint)
+            currentX += chordPaint.measureText(chordText)
         }
 
         lastCharIndexInLine = annotationEndInLine

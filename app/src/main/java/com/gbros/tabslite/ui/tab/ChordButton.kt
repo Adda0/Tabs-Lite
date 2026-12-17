@@ -27,6 +27,7 @@ fun ChordButton(
     highlighted: Boolean = false,
     notation: Boolean = false,
     inline: Boolean = false,
+    hint: Boolean = false,
     onClick: (() -> Unit)?
 ) {
     BasicText(
@@ -43,6 +44,7 @@ fun ChordButton(
             color = when {
                 highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
                 notation -> MaterialTheme.colorScheme.onSurfaceVariant
+                hint -> MaterialTheme.colorScheme.tertiary
                 else -> MaterialTheme.colorScheme.primary
             },
             fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),

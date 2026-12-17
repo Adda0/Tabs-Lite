@@ -101,6 +101,7 @@ import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.data.tab.TabText
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -487,6 +488,9 @@ private fun TabDestination(
             onInstrumentSelected = viewModel::onInstrumentSelected,
             onTuningSelected = viewModel::onTuningSelected,
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
+            onSectionReferencesExpandedToggled = viewModel::onSectionReferencesExpandedToggled,
+            onChordHintsToggled = viewModel::onChordHintsToggled,
+            onTabViewModeSelected = viewModel::onTabViewModeSelected,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onPinnedChordColumnsChange = viewModel::onPinnedChordColumnsChange,
             onExport = viewModel::onExport,
@@ -597,6 +601,9 @@ fun TabScreen(
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
     onFontStyleChange: (FontStyle) -> Unit = {},
+    onSectionReferencesExpandedToggled: (Boolean) -> Unit = {},
+    onChordHintsToggled: (Boolean) -> Unit = {},
+    onTabViewModeSelected: (TabViewMode) -> Unit = {},
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
@@ -903,6 +910,16 @@ fun TabScreen(
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 monospace = state.fontStyle == FontStyle.Mono,
                 onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+                displayOptions = { closeMenu ->
+                    SongDisplayMenuItems(
+                        viewMode = state.tabViewMode,
+                        expandReferences = state.sectionReferencesExpanded,
+                        chordHints = state.chordHintsShown,
+                        onViewModeSelected = onTabViewModeSelected,
+                        onExpandReferencesToggled = onSectionReferencesExpandedToggled,
+                        onChordHintsToggled = onChordHintsToggled,
+                    )
+                },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true

@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
@@ -100,6 +101,9 @@ data class Settings(
      * tab opens the file picker straight away
      */
     val importTabFormatsDismissed: Boolean = false,
+    val expandSectionReferences: Boolean = true,
+    val chordHints: Boolean = false,
+    val tabViewMode: TabViewMode = TabViewMode.Normal,
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
@@ -170,6 +174,9 @@ data class Settings(
                 chordTunings = parseChordTunings(values[Preference.CHORD_TUNINGS]),
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
+                expandSectionReferences = values[Preference.EXPAND_SECTION_REFERENCES]?.toBooleanStrictOrNull() ?: defaults.expandSectionReferences,
+                chordHints = values[Preference.CHORD_HINTS]?.toBooleanStrictOrNull() ?: defaults.chordHints,
+                tabViewMode = values[Preference.TAB_VIEW_MODE].toEnumOr(defaults.tabViewMode),
             )
         }
 
@@ -253,6 +260,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
     suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
+    suspend fun setExpandSectionReferences(expand: Boolean) = save(Preference.EXPAND_SECTION_REFERENCES, expand.toString())
+    suspend fun setChordHints(show: Boolean) = save(Preference.CHORD_HINTS, show.toString())
+    suspend fun setTabViewMode(mode: TabViewMode) = save(Preference.TAB_VIEW_MODE, mode.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =

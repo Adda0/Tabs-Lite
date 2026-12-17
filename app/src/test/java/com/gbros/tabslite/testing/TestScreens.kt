@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.ui.tuner.TunerUiState
@@ -587,6 +588,10 @@ class TestTabScreen internal constructor(
      * Tap the heart, adding this tab to Favorites (or removing it if it's already there)
      */
     fun tapFavorite() = viewModel.onFavoriteButtonClick()
+
+    fun selectTabViewMode(mode: TabViewMode) = viewModel.onTabViewModeSelected(mode)
+
+    fun setChordHints(show: Boolean) = viewModel.onChordHintsToggled(show)
 
     /**
      * Tap one of the "Your rating" stars
