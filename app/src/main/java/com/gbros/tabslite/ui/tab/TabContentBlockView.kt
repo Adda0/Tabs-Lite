@@ -334,7 +334,11 @@ private fun MeasureScope.placeChordButtons(
             }
             // wrapping text keeps chords on screen; text that doesn't wrap scrolls horizontally instead
             val maxWidth = if (softWrap && constraints.hasBoundedWidth) constraints.maxWidth else null
-            val xs = placeChords(slots, maxWidth, gap = if (chordAnnotations.firstOrNull()?.inline == true) CHORD_GAP_PX else 0)
+            val xs = if (chordAnnotations.firstOrNull()?.inline == true) {
+                placeChords(slots, maxWidth)
+            } else {
+                placeChords(slots, maxWidth, gap = 0)
+            }
 
             for (i in chordAnnotations.indices) {
                 val chordButton = chordButtons[i]

@@ -1076,11 +1076,16 @@ class TabViewModel(
     private val localMetadata: Flow<com.gbros.tabslite.data.tab.TabLocalData?> = source.map { it?.tab?.tabId }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else localData.observeTabLocalData(id) }
 
-    private val localMetadataPart = combine(localMetadata, localData.observeAllTagLists()) { metadata, tagLists ->
-        TabUiState(tags = com.gbros.tabslite.utilities.parseTags(metadata?.tags.orEmpty()), allTags = com.gbros.tabslite.utilities.allTags(tagLists))
-    }
+    private data class LibraryPart(val playlist: TabPlaylistUiState?, val tags: List<String>, val allTags: List<String>)
 
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist, localMetadata) { source, transposed, isFavorite, versions, playlist, metadata ->
+    private val libraryPart = combine(
+        playlist,
+        localMetadata.map { com.gbros.tabslite.utilities.parseTags(it?.tags.orEmpty()) },
+        localData.observeAllTagLists().map { com.gbros.tabslite.utilities.allTags(it) },
+        ::LibraryPart,
+    )
+
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, libraryPart) { source, transposed, isFavorite, versions, library ->
         val content = transposed?.content
         TabPart(
             TabUiState(
@@ -1091,8 +1096,9 @@ class TabViewModel(
                 chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
                 songVersions = versions,
-                playlist = playlist,
-                tags = com.gbros.tabslite.utilities.parseTags(metadata?.tags.orEmpty()),
+                playlist = library.playlist,
+                tags = library.tags,
+                allTags = library.allTags,
             ),
             source.playingTranspose(),
         )
@@ -1172,7 +1178,7 @@ class TabViewModel(
 
     //#endregion
 
-    private val baseState: StateFlow<TabUiState> = combine(tabPart, localMetadataPart, chordsPart, userPart, followPart, screen) { tabPart, localMetadata, chordsPart, user, follow, screen ->
+    private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
         val followState = screen.followState.takeIf { screen.listening }
         val signedIn = user.signedInUid != null
         val tab = tabPart.state.tab
@@ -1194,7 +1200,6 @@ class TabViewModel(
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
-            allTags = localMetadata.allTags,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             sectionReferencesExpanded = user.sectionReferencesExpanded,

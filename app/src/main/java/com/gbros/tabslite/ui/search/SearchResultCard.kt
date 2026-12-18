@@ -64,7 +64,12 @@ fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
             Column(horizontalAlignment = Alignment.End) {
                 Text(pluralStringResource(R.plurals.num_song_versions, result.versionCount, result.versionCount))
                 Text(
-                    text = result.origins.joinToString(", ") { tabOriginLabel(it) },
+                    text = buildString {
+                        for (origin in result.origins) {
+                            if (isNotEmpty()) append(", ")
+                            append(tabOriginLabel(origin))
+                        }
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

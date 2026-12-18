@@ -39,8 +39,6 @@
         devenv.shells.default = {
           name = "tabs-lite";
 
-          # Tabs Lite targets JVM 21 (see app/build.gradle.kts jvmTarget) with
-          # compileSdk/targetSdk 37 (platform 37.2) and AGP 9.5.3 (see gradle/libs.versions.toml).
           languages.java = {
             enable = true;
             jdk.package = pkgs.jdk21;
@@ -48,7 +46,7 @@
 
           android = {
             enable = true;
-            platforms.version = [ "37.2" ];
+            platforms.version = [ "37.0" "37.2" ];
             buildTools.version = [ "36.0.0" ];
 
             # No native/C++ code in this project - keep the closure small.

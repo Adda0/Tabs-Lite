@@ -168,4 +168,7 @@ data class TabSuggestion(
     @ColumnInfo(name = "playlist_id") val playlistId: Int?,
     @Ignore val snippet: SearchSnippet? = null,
     @Ignore val localData: TabLocalData? = null,
-)
+) {
+    // Room reads only the stored columns; search adds the snippet and local metadata.
+    constructor(tab: Tab, entryId: Int?, playlistId: Int?) : this(tab, entryId, playlistId, null, null)
+}
