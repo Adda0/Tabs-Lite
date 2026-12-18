@@ -196,9 +196,9 @@ class EditorContentTest {
     fun addMoveRenameAndRemoveAChord() {
         var content = content("abc")
         content = content.addChord(0, 1, " {G} ")
-        assertEquals(listOf(PlacedChord(1, "G")), content.chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(1, "{G}")), content.chordLine(0).chords)
         content = content.moveChord(0, 0, -5)
-        assertEquals(listOf(PlacedChord(0, "G")), content.chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(0, "{G}")), content.chordLine(0).chords)
         content = content.renameChord(0, 0, "Am")
         assertEquals(listOf(PlacedChord(0, "Am")), content.chordLine(0).chords)
         assertEquals(listOf("Am"), content.usedChords)

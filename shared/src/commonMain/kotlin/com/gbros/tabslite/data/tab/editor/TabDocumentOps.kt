@@ -5,7 +5,11 @@ import com.gbros.tabslite.data.tab.sanitizeChordNameForTag
 /**
  * Remove characters that would break the chord markup from a chord name.
  */
-fun sanitizeChordName(name: String): String = sanitizeChordNameForTag(name.filterNot { it == '\n' || it == '\r' }.trim())
+fun sanitizeChordName(name: String): String {
+    val token = name.filterNot { it == '\n' || it == '\r' }.trim()
+    if (token.none { it != '{' && it != '}' && !it.isWhitespace() }) return ""
+    return sanitizeChordNameForTag(token)
+}
 
 /**
  * Where [oldText] was edited to make [newText]: the lengths of the longest start and (not overlapping it) end the
