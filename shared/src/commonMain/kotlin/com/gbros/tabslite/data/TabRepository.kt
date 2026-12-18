@@ -241,7 +241,7 @@ class TabRepository(
      */
     suspend fun rateTab(tab: Tab, stars: Int): RatingResult {
         val result = backend.rateTab(tab.tabId, stars)
-        if (backend !is LocalTabsBackend) dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
+        dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
         return result
     }
 
@@ -608,7 +608,7 @@ class TabRepository(
      */
     suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab =
         withWriteTimeout { backend.createTab(tab, isPrivate) }.also {
-            if (backend !is LocalTabsBackend) dataAccess.upsert(it)
+            dataAccess.upsert(it)
         }
 
     /**
@@ -616,7 +616,6 @@ class TabRepository(
      */
     suspend fun updateOwnTab(update: TabEditRequestType) {
         withWriteTimeout { backend.updateOwnTab(update) }
-        if (backend is LocalTabsBackend) return
         val stored = dataAccess.getTabInstance(update.tab_id)
         dataAccess.upsert(
             stored.copy(
@@ -645,7 +644,7 @@ class TabRepository(
      */
     suspend fun deleteOwnTab(tab: Tab) {
         withWriteTimeout { backend.deleteOwnTab(tab.tabId) }
-        if (backend !is LocalTabsBackend) dataAccess.deleteTab(tab.tabId)
+        dataAccess.deleteTab(tab.tabId)
     }
 
     //#region sharing private tabs with people
