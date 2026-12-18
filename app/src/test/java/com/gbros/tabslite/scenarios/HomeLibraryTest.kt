@@ -10,7 +10,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -68,29 +67,35 @@ class HomeLibraryTest {
         assertEquals(listOf("Both"), home.state.shown().localFiles.songs.map { it.tab.songName })
     }
 
+    private fun TestApp.playCounts() = TestScope(dispatcher).async {
+        database.localDataAccess().observePlayCounts().first()
+    }.also { settle(advanceTime = false) }.getCompleted()
+
     @Test
     fun oneOpeningCountsOnceAfterThirtySecondsOrAutoscroll() = app.scenario {
         val tab = backend.addTab("Played")
-        val screen = newTabScreen(tab.tabId)
-        settle()
-        assertEquals(0, TestScope(dispatcher).async { database.localDataAccess().observePlayCounts().first().size }.also { settle() }.getCompleted())
-        dispatcher.scheduler.advanceTimeBy(30_000L)
-        TestScope(dispatcher).runCurrent()
-        assertEquals(1, TestScope(dispatcher).async { database.localDataAccess().observePlayCounts().first().single().playCount }.also { settle() }.getCompleted())
+        storeDownloaded(tab)
+        val screen = newTabScreen(tab.tabId, advanceTime = false)
+        assertEquals(0, playCounts().size)
+        settleFor(29_999L)
+        assertEquals(0, playCounts().size)
+        settleFor(1L)
+        assertEquals(1, playCounts().single().playCount)
         screen.tapAutoscroll()
         settle()
-        assertEquals(1, TestScope(dispatcher).async { database.localDataAccess().observePlayCounts().first().single().playCount }.also { settle() }.getCompleted())
+        assertEquals(1, playCounts().single().playCount)
     }
 
     @Test
     fun autoscrollCountsAnOpeningImmediatelyOnlyOnce() = app.scenario {
         val tab = backend.addTab("Played")
-        val screen = newTabScreen(tab.tabId)
+        storeDownloaded(tab)
+        val screen = newTabScreen(tab.tabId, advanceTime = false)
+        screen.tapAutoscroll()
+        assertEquals(1, playCounts().single().playCount)
+        screen.tapAutoscroll()
         screen.tapAutoscroll()
         settle()
-        screen.tapAutoscroll()
-        screen.tapAutoscroll()
-        settle()
-        assertEquals(1, TestScope(dispatcher).async { database.localDataAccess().observePlayCounts().first().single().playCount }.also { settle() }.getCompleted())
+        assertEquals(1, playCounts().single().playCount)
     }
 }

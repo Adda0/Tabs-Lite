@@ -257,10 +257,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Let all of the app's pending background work finish (database writes, downloads, ...)
+     * Finish pending work, including timers unless [advanceTime] is false.
      */
-    fun settle() {
-        dispatcher.scheduler.advanceUntilIdle()
+    fun settle(advanceTime: Boolean = true) {
+        if (advanceTime) dispatcher.scheduler.advanceUntilIdle() else dispatcher.scheduler.runCurrent()
     }
 
     /**
@@ -596,9 +596,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Open the tab with [tabId], as from search results or a link
+     * Open the tab as from search results or a link. Leave timers pending with [advanceTime] false.
      */
-    fun newTabScreen(tabId: String, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, from = from)
+    fun newTabScreen(tabId: String, from: UsageMetrics.TabSource? = null, advanceTime: Boolean = true): TestTabScreen =
+        openTabScreen(tabId = tabId, entryId = null, from = from, advanceTime = advanceTime)
 
     /**
      * Open the playlist entry with [entryId], as from a playlist or Favorites
@@ -611,7 +612,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen {
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle(), advanceTime: Boolean = true): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -635,17 +636,17 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         )
         return TestTabScreen(viewModel, documents).also {
             if (inFrontAtOnce) it.comeToFront()
-            open(it)
+            open(it, advanceTime)
             it.comeToFront()
-            settle()
+            settle(advanceTime)
         }
     }
 
-    private fun open(screen: OpenScreen) {
+    private fun open(screen: OpenScreen, advanceTime: Boolean = true) {
         screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
         screen.startObserving(TestScope(dispatcher))
-        settle()
+        settle(advanceTime)
     }
 
     /**
