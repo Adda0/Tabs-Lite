@@ -87,16 +87,14 @@ class AdvancedSettingsViewModel(
             // Tabs Lite Pro settings, shown as the defaults without Pro
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
-            pageTurnerMode = if (!account.proAvailable || isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            // the page turner is a Tabs Lite Pro setting, so it shows as off without Pro
+            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
             chordNotation = settings.chordNotation,
             columnCountDefault = settings.fork.columnCountDefault,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(
-        isPlus = account.localFirst,
-        proAvailable = account.proAvailable,
-    ))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(isPlus = account.isPlus.value, proAvailable = account.proAvailable))
 
     fun setAppTheme(theme: ThemeSelection) {
         viewModelScope.launch { settings.setAppTheme(theme) }
@@ -128,10 +126,11 @@ class AdvancedSettingsViewModel(
     }
 
     /**
-     * Set what a page turner / foot pedal press does on the tab screen.
+     * Set what a page turner / foot pedal press does on the tab screen, a Tabs Lite Pro setting
+     * (ignored without Pro)
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
-        if (account.proAvailable && !account.isPlus.value) return
+        if (!account.isPlus.value) return
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 

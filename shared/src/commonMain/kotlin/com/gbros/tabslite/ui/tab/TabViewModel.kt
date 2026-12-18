@@ -1133,7 +1133,7 @@ class TabViewModel(
             // the button opacity and hiding the navigation bar are Tabs Lite Pro settings
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
-            pageTurnerMode = if (!account.proAvailable || isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
             playlists = allPlaylists,
@@ -1284,7 +1284,7 @@ class TabViewModel(
     val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, layoutPart, playingKeyPart) { base, remote, copy, layout, playingKey ->
         base.copy(
             isCopyFromPhone = copy != null && base.tab == copy,
-            cast = TabCastUiState(available = account.accountsAvailable && cast?.available == true && base.chords.isPlus, remote = remote),
+            cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
             layout = layout,
             playingKey = playingKey,
         )

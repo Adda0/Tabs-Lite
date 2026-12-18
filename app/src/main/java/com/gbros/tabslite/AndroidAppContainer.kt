@@ -65,7 +65,6 @@ class AndroidAppContainer private constructor(
     newAudioOutput = { AudioTrackOutput() },
     compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
     storageFull = storageFull,
-    localFirst = EditionServices.edition == Edition.FOSS,
 ) {
     constructor(context: Context) : this(context, isStorageFull(context))
 

@@ -187,15 +187,14 @@ fun AdvancedSettingsScreen(
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
+                PageTurnerSetting(
+                    mode = state.pageTurnerMode,
+                    isPro = state.isPlus,
+                    onModeChange = onPageTurnerModeChange,
+                    onNavigateToAccount = onNavigateToAccount,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
             }
-            PageTurnerSetting(
-                mode = state.pageTurnerMode,
-                isPro = state.isPlus,
-                proAvailable = state.proAvailable,
-                onModeChange = onPageTurnerModeChange,
-                onNavigateToAccount = onNavigateToAccount,
-                modifier = Modifier.padding(top = 24.dp)
-            )
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,
@@ -386,21 +385,17 @@ private fun ChordNotationSetting(
 private fun PageTurnerSetting(
     mode: PageTurnerMode,
     isPro: Boolean,
-    proAvailable: Boolean,
     onModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        val enabled = !proAvailable || isPro
-        val title = stringResource(R.string.page_turner_selection_title)
-        val description = stringResource(R.string.page_turner_setting_description)
-        if (proAvailable) {
-            ProSettingHeader(title = title, description = description, isPro = isPro)
-        } else {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(description, style = MaterialTheme.typography.bodyMedium)
-        }
+        ProSettingHeader(
+            title = stringResource(id = R.string.page_turner_selection_title),
+            description = stringResource(id = R.string.page_turner_setting_description),
+            isPro = isPro,
+        )
+        // without Pro the dropdown shows Off, and opens to show the modes, marked Pro and disabled
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
             expanded = expanded,
@@ -408,7 +403,7 @@ private fun PageTurnerSetting(
             modifier = Modifier.padding(top = 8.dp)
         ) {
             TextField(
-                value = stringResource(mode.labelResId()),
+                value = stringResource(id = (if (isPro) mode else PageTurnerMode.Off).labelResId()),
                 onValueChange = {},
                 readOnly = true,
                 singleLine = true,
@@ -418,7 +413,8 @@ private fun PageTurnerSetting(
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 PageTurnerMode.entries.forEach { option ->
-                    val locked = !enabled && option != PageTurnerMode.Off
+                    // Off is what free accounts have, so only the other modes need Pro
+                    val locked = !isPro && option != PageTurnerMode.Off
                     DropdownMenuItem(
                         text = { Text(stringResource(id = option.labelResId())) },
                         onClick = {
@@ -433,7 +429,7 @@ private fun PageTurnerSetting(
                 }
             }
         }
-        if (proAvailable) GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
+        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }
 

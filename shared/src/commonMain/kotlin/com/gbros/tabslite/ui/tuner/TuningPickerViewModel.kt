@@ -99,11 +99,7 @@ class TuningPickerViewModel(
             isPlus = isPlus,
             proAvailable = account.proAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(
-        instrument = initialInstrument,
-        isPlus = account.localFirst,
-        proAvailable = account.proAvailable,
-    ))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(instrument = initialInstrument, isPlus = account.isPlus.value, proAvailable = account.proAvailable))
 
     /**
      * Show the tunings for [instrument]
