@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plurals only this fork uses, kept out of plurals.xml so upstream's edits there don't conflict -->
+<resources>
+    <plurals name="tab_play_count">
+        <item quantity="one">played ×%d</item>
+        <item quantity="other">played ×%d</item>
+    </plurals>
+</resources>

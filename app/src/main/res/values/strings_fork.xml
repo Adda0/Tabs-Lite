@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings only this fork uses, kept out of strings.xml so upstream's edits there don't conflict -->
+<resources>
+    <string name="app_action_export_app_data" translation_description="The button text to export settings, play history, song settings, notes, personal ratings and locally authored songs">Export app data</string>
+    <string name="message_app_data_export_success" translation_description="Short confirmation shown after app data was exported to a JSON file">App data exported</string>
+    <string name="message_app_data_export_unexpected_error" translation_description="Error message shown when exporting app data failed">Unexpected error exporting app data. Please report this to the developer.</string>
+
+    <string name="title_local_files_page">Local files</string>
+    <string name="title_tonight_page">Tonight</string>
+    <string name="title_tonight_playlist">Tonight %1$s</string>
+    <string name="action_save_tonight_as_playlist">Save tonight as a playlist</string>
+    <string name="message_tonight_saved_as_playlist">Saved %1$s</string>
+    <string name="empty_tonight">Songs played in the last 12 hours will appear here.</string>
+    <string name="empty_local_files">Your imported songs will appear here.</string>
+    <string name="action_random_song">Random song</string>
+    <string name="sort_by_last_played">Last played</string>
+    <string name="sort_by_not_played_recently">Not played recently</string>
+    <string name="sort_by_most_played">Most played</string>
+    <string name="title_edit_tags_dialog">Edit tags</string>
+    <string name="placeholder_new_tag">New tag</string>
+    <string name="tab_edit_tags">Edit tags</string>
+    <string name="tab_add_tag">Add tag</string>
+    <string name="tab_remove_tag">Remove %1$s</string>
+
+    <string name="tab_expand_section_references" translation_description="Tab menu toggle: a later bare section label like R: shows that section again in full">Repeat sections in full</string>
+    <string name="tab_chord_hints" translation_description="Tab menu toggle: show approximate chords copied from earlier verses and choruses">Chord hints on later verses</string>
+    <string name="tab_view_mode_normal" translation_description="Tab menu choice: show the song as written, lyrics with chords">Chords and lyrics</string>
+    <string name="tab_view_mode_lyrics_only" translation_description="Tab menu choice: show only the lyrics, for singing">Lyrics only</string>
+    <string name="tab_view_mode_chord_map" translation_description="Tab menu choice: show one line per section with the chords it is played with">Chord map</string>
+    <string name="app_setting_column_count_default">Default number of columns</string>
+    <string name="app_setting_reset_song_column_counts">Reset per-song columns</string>
+    <string name="app_setting_reset_song_column_counts_confirm">Forget the number of columns chosen for each song, so all songs use the default? Your songs and playlists are not affected.</string>
+    <string name="column_count_decrease_accessibility_text">Fewer columns</string>
+    <string name="column_count_increase_accessibility_text">More columns</string>
+    <string name="column_count_value_accessibility_text">Columns: %1$d</string>
+    <string name="tab_text_size_value">%1$d sp</string>
+    <string name="tab_text_size_decrease_accessibility_text">Decrease text size</string>
+    <string name="tab_text_size_increase_accessibility_text">Increase text size</string>
+    <string name="tab_hide_details_accessibility_text">Hide song details</string>
+    <string name="tab_show_details_accessibility_text">Show song details</string>
+    <string name="tab_header_diagrams">Rhythm and chord diagrams</string>
+    <string name="tab_hide_blank_lines">Hide empty lines</string>
+    <string name="tab_transpose_decrease">Transpose down</string>
+    <string name="tab_transpose_increase">Transpose up</string>
+    <string name="tab_transpose_reset">Reset transposition</string>
+    <string name="tab_transpose_status">Sounds in: %1$s · chords %2$s · capo %3$d</string>
+    <string name="tab_transpose_chords">Chords: %s</string>
+    <string name="tab_transpose_capo">Capo: %d</string>
+    <string name="tab_transpose_capo_keep_key">Capo, same key</string>
+    <string name="tab_chords_down_accessibility_text">Chords down</string>
+    <string name="tab_chords_up_accessibility_text">Chords up</string>
+    <string name="tab_capo_down_accessibility_text">Capo down</string>
+    <string name="tab_capo_up_accessibility_text">Capo up</string>
+    <string name="tab_capo_keep_key_down_accessibility_text">Capo down, same key</string>
+    <string name="tab_capo_keep_key_up_accessibility_text">Capo up, same key</string>
+    <string name="tab_capo_sounds_in">%1$s, sounds in %2$s</string>
+    <string name="tab_transpose_original">Original: %s</string>
+    <string name="tab_transpose_favorite_add">Add to favorite keys</string>
+    <string name="tab_transpose_favorite_remove">Remove from favorite keys</string>
+    <string name="tab_transpose_favorite_best">Best favorite key</string>
+    <string name="tab_capo_suggestion">%1$s (%2$s)</string>
+    <string name="tab_capo_suggestions_difficulty_easy">Easy</string>
+    <string name="tab_capo_suggestions_difficulty_medium">Medium</string>
+    <string name="tab_capo_suggestions_difficulty_hard">Hard</string>
+    <string name="autoscroll_reset_accessibility_text">Restart from the top</string>
+
+    <string name="tab_origin_local_edit">Local edit</string>
+    <string name="tab_origin_local_author">On this device</string>
+    <string name="tab_origin_local_file">Local file</string>
+    <string name="language_cz">Czech</string>
+    <string name="language_en">English</string>
+
+    <string name="label_saved_on_device">Saved on this device</string>
+    <string name="message_local_tab_info">This tab is stored on this device and isn\'t uploaded.</string>
+    <string name="message_delete_local_tab">This deletes the tab from this device. It can\'t be undone.</string>
+    <string name="message_local_tab_creation_success">Your tab was saved on this device and added to your favorites.</string>
+
+    <string name="local_song_folders">Local song folders</string>
+    <string name="local_song_add_folder">Add folder</string>
+    <string name="local_song_remove_folder">Remove</string>
+    <string name="local_song_rescan">Rescan</string>
+    <string name="local_song_scanning">Importing song files…</string>
+    <string name="local_song_scan_failed">The song folder could not be imported. Check that the app can access it.</string>
+    <string name="local_song_scan_count">%1$d songs in the local library</string>
+    <string name="local_song_rescan_start">Rescan song folders when the app starts</string>
+    <string name="save_song_file">Save as song file</string>
+    <string name="save_playlist_files">Save all as song files</string>
+    <string name="saved_song_file">Saved as a song file and imported into Local Files</string>
+    <string name="saved_playlist_files">Song files saved: %1$d. Skipped: %2$d. Failed: %3$d.</string>
+    <string name="save_song_file_failed">The song file could not be saved</string>
+    <string name="choose_song_folder">Choose a song folder</string>
+</resources>

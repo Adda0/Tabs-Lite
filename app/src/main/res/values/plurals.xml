@@ -20,8 +20,4 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
-    <plurals name="tab_play_count">
-        <item quantity="one">played ×%d</item>
-        <item quantity="other">played ×%d</item>
-    </plurals>
 </resources>
