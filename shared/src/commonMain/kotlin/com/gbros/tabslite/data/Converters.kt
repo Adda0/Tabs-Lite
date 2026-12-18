@@ -12,7 +12,9 @@ class Converters {
     fun arrayListToJson(value: ArrayList<String>?): String = GsonCompatibleJson.encodeStrings(value)
 
     @TypeConverter
-    fun jsonToArrayList(value: String): ArrayList<String> = ArrayList(GsonCompatibleJson.decodeStrings(value))
+    fun jsonToArrayList(value: String): ArrayList<String> =
+        // Legacy tabs.recommended used an empty SQL string as its default.
+        if (value.isEmpty()) ArrayList(0) else ArrayList(GsonCompatibleJson.decodeStrings(value))
     
     // Chord markers are stored as JSON arrays. Rows written by older app versions (with the chrynan
     // chords library and Gson) use the same property names plus a few extra ones, such as "type",

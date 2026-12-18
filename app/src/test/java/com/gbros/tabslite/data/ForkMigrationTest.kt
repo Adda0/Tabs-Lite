@@ -126,8 +126,10 @@ class ForkMigrationTest {
         assertEquals("E A D G B E", db.dataAccess().getTabInstance("local-1").tuning)
         assertEquals("novice", db.dataAccess().getTabInstance("local-1").difficulty)
         assertEquals("E A D G B E", db.dataAccess().getTabInstance("7567-2").tuning)
-        assertEquals("D A D G A D", db.dataAccess().getTabInstance("local-file-2").tuning)
-        assertEquals("intermediate", db.dataAccess().getTabInstance("local-file-2").difficulty)
+        val localFile = db.dataAccess().getTabInstance("local-file-2")
+        assertEquals(emptyList<String>(), localFile.recommended)
+        assertEquals("D A D G A D", localFile.tuning)
+        assertEquals("intermediate", localFile.difficulty)
         assertEquals(listOf(1), db.dataAccess().getAllEntriesInPlaylist(-3).map { it.entryId })
     }
 
