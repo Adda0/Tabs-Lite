@@ -28,9 +28,9 @@ const val DATABASE_NAME = "local-tabs-db"
 
 /**
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
- * in androidMain) with [MIGRATIONS]. This fork's versions are upstream's plus 100 (see ForkMigrations.kt).
+ * in androidMain) with [MIGRATIONS]. This fork's versions are upstream's times 100 plus a fork revision (see ForkMigrations.kt).
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, TabLocalData::class, PlayHistory::class, LocalSong::class, LocalTabPersonalData::class], version = 125)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, TabLocalData::class, PlayHistory::class, LocalSong::class, LocalTabPersonalData::class], version = 2500)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {

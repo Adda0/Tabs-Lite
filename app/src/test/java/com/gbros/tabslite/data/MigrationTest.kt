@@ -196,7 +196,7 @@ class MigrationTest {
 
     @Test
     fun syncStatesTheAccountHadntConfirmedGoBackToWhatItLastAccepted() = runBlocking {
-        saved(124) {
+        saved(forkVersion(24)) {
             createTablesFromSchema(24)
             execSQL("INSERT INTO sync_state VALUES ('confirmed', 'h1', 'c1', 0, NULL, NULL)")
             execSQL("INSERT INTO sync_state VALUES ('sent-after-h0', 'h1', 'c1', 1, 'h0', 'c0')")

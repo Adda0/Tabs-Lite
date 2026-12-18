@@ -10,42 +10,78 @@ import com.gbros.tabslite.data.tab.TabLocalDataTable
  * Database versions of this fork.
  *
  * Up to 16 the fork and upstream share their versions and migrations. From there the fork went its
- * own way (17 to 29, already on devices), while upstream numbered its own, different, 17 to 23. To
- * follow upstream without renumbering on every rebase, the fork's versions are upstream's plus
- * [UPSTREAM_VERSION_OFFSET]: [BridgeMigration] (29 to 123) turns the fork's version 29 into upstream's 23 plus
- * the fork's tables, and every later upstream migration N to N+1 runs as N+100 to N+101
- * ([withForkMigrations]). Fork-only schema changes go into [BridgeMigration] while it is unreleased;
- * a released fork-only change needs its own band of versions.
+ * own way (17 to 29, already on devices), while upstream numbered its own, different, 17 to 23.
+ * From upstream's 23 on, the fork's version is upstream's times 100 plus a fork revision
+ * ([forkVersion]), so rebasing onto upstream needs no renumbering: [BridgeMigration] turns the
+ * fork's 29 into 2300 (upstream's 23 plus the fork's tables), and upstream's migration N to N+1
+ * runs from the last fork revision of N to (N+1) * 100 ([withForkRevisions]).
+ *
+ * A fork-only schema change on top of upstream's N: add
+ * `Migration(forkVersion(N, r - 1), forkVersion(N, r))` to [FORK_REVISION_MIGRATIONS] and set the
+ * `@Database` version to `forkVersion(N, r)`.
  */
 
-/** How far the fork's database versions are ahead of upstream's, from upstream's version 23 on */
-const val UPSTREAM_VERSION_OFFSET = 100
+/** How many fork revisions each upstream version has room for */
+private const val REVISIONS_PER_UPSTREAM_VERSION = 100
 
-/** The upstream version [BridgeMigration] brings a fork database to, before the offset */
+/** The upstream version [BridgeMigration] brings a fork database to */
 private const val BRIDGED_UPSTREAM_VERSION = 23
 
 /** The last version both share; upstream's migrations from here to [BRIDGED_UPSTREAM_VERSION] never run on the fork's databases */
 private const val LAST_SHARED_VERSION = 16
 
+/** The fork's schema changes on top of upstream's versions, from [BRIDGED_UPSTREAM_VERSION] on (see the top of this file) */
+private val FORK_REVISION_MIGRATIONS: List<Migration> = emptyList()
+
+/** The fork's database version of upstream's version [upstream] with the fork's [revision] of it */
+fun forkVersion(upstream: Int, revision: Int = 0): Int {
+    require(revision in 0 until REVISIONS_PER_UPSTREAM_VERSION) { "fork revision $revision out of range" }
+    return upstream * REVISIONS_PER_UPSTREAM_VERSION + revision
+}
+
 /**
  * Every migration for the fork's database, from upstream's list of every migration: the shared ones
  * up to [LAST_SHARED_VERSION], the fork's own up to 29, the bridge to upstream's
- * [BRIDGED_UPSTREAM_VERSION], and upstream's later ones moved up by [UPSTREAM_VERSION_OFFSET].
+ * [BRIDGED_UPSTREAM_VERSION], and upstream's later ones in the fork's versions with
+ * [FORK_REVISION_MIGRATIONS] in between.
  */
 internal fun withForkMigrations(upstream: Array<Migration>): Array<Migration> {
     val shared = upstream.filter { it.endVersion <= LAST_SHARED_VERSION }
     val bridged = upstream.filter { it.startVersion >= LAST_SHARED_VERSION && it.endVersion <= BRIDGED_UPSTREAM_VERSION }
         .sortedBy { it.startVersion }
     val later = upstream.filter { it.startVersion >= BRIDGED_UPSTREAM_VERSION }
-        .map { OffsetMigration(it, UPSTREAM_VERSION_OFFSET) }
-    return (shared + FORK_MIGRATIONS + BridgeMigration(bridged) + later).toTypedArray()
+    return (shared + FORK_MIGRATIONS + BridgeMigration(bridged) + withForkRevisions(later, FORK_REVISION_MIGRATIONS))
+        .toTypedArray()
 }
 
 /**
- * Runs upstream's [migration] between the fork's versions, [offset] above upstream's
+ * Upstream's single-step migrations ([upstream]) in the fork's versions, interleaved with the fork's
+ * own [revisions]: upstream's N to N+1 runs from the last fork revision of N (or N's revision 0) to
+ * N+1's revision 0.
  */
-private class OffsetMigration(private val migration: Migration, offset: Int) :
-    Migration(migration.startVersion + offset, migration.endVersion + offset) {
+fun withForkRevisions(upstream: List<Migration>, revisions: List<Migration>): List<Migration> {
+    revisions.forEach {
+        require(it.endVersion == it.startVersion + 1 && it.endVersion % REVISIONS_PER_UPSTREAM_VERSION != 0) {
+            "fork revision ${it.startVersion} to ${it.endVersion} is not one step within an upstream version"
+        }
+    }
+    val renumbered = upstream.map { migration ->
+        require(migration.endVersion == migration.startVersion + 1) {
+            "upstream migration ${migration.startVersion} to ${migration.endVersion} is not a single step"
+        }
+        val start = revisions.map { it.endVersion }
+            .filter { it / REVISIONS_PER_UPSTREAM_VERSION == migration.startVersion }
+            .maxOrNull() ?: forkVersion(migration.startVersion)
+        RenumberedMigration(migration, start, forkVersion(migration.endVersion))
+    }
+    return (revisions + renumbered).sortedBy { it.startVersion }
+}
+
+/**
+ * Runs upstream's [migration] between the fork's versions [startVersion] and [endVersion]
+ */
+private class RenumberedMigration(private val migration: Migration, startVersion: Int, endVersion: Int) :
+    Migration(startVersion, endVersion) {
     override fun migrate(connection: SQLiteConnection) = migration.migrate(connection)
 }
 
@@ -153,14 +189,14 @@ private val FORK_MIGRATIONS = listOf(
 )
 
 /**
- * The fork's version 29 to upstream's version 23 plus the fork's tables (29 to 123):
+ * The fork's version 29 to upstream's version 23 plus the fork's tables (29 to 2300):
  * upstream's own migrations from 16 to 23 ([upstreamMigrations]) apply as they are, since the fork's
  * schema only added to version 16. The fork's per-song columns then move out of `tabs` (which goes
  * back to upstream's columns) into `tab_local_data`, and its zoom and autoscroll speed into
  * upstream's `tab_settings`.
  */
 private class BridgeMigration(private val upstreamMigrations: List<Migration>) :
-    Migration(29, BRIDGED_UPSTREAM_VERSION + UPSTREAM_VERSION_OFFSET) {
+    Migration(29, forkVersion(BRIDGED_UPSTREAM_VERSION)) {
     override fun migrate(connection: SQLiteConnection) {
         upstreamMigrations.forEach { it.migrate(connection) }
 
