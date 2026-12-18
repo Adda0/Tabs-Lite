@@ -3,7 +3,6 @@ package com.gbros.tabslite.data.tab
 import com.gbros.tabslite.data.tab.editor.TabMarkup
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.Test
