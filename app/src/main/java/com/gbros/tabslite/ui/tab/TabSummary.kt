@@ -46,6 +46,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.ui.common.ProportionallyFilledStar
+import com.gbros.tabslite.ui.common.tabVersionLabels
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
@@ -60,6 +61,7 @@ fun TabSummary(
     capo: Int,
     key: String,
     version: Int,
+    currentTabId: String? = null,
     songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit,
     /**
@@ -104,13 +106,14 @@ fun TabSummary(
                 .width(160.dp)
                 .padding(start = 8.dp)) {
                 // versions dropdown to switch versions of this song
+                val versionLabels = tabVersionLabels(songVersions)
                 ExposedDropdownMenuBox(
                     expanded = versionDropdownExpanded,
                     onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextField(
-                        value = stringResource(R.string.tab_version_number, version),
+                        value = currentTabId?.let(versionLabels::get) ?: stringResource(R.string.tab_version_number, version),
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
@@ -127,7 +130,7 @@ fun TabSummary(
                                     Row (
                                         modifier = Modifier.height(24.dp)
                                     ) {
-                                        Text(stringResource(R.string.tab_version_number, selectionOption.version))
+                                        Text(versionLabels.getValue(selectionOption.tabId))
                                         // versions only some people can see, or that aren't approved yet
                                         if (!selectionOption.isDeviceOnly && (selectionOption.isPrivate || selectionOption.status == Tab.STATUS_PENDING)) {
                                             Icon(

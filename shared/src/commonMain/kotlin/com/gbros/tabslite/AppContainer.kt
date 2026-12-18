@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.SongbookClient
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
@@ -116,7 +117,14 @@ open class AppContainer(
 
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
+    val tabs: TabRepository by lazy {
+        TabRepository(
+            dataAccess,
+            backend,
+            localData = database.localDataAccess(),
+            songbooks = if (edition == Edition.FOSS) SongbookClient() else null,
+        )
+    }
 
     val account: AccountRepository by lazy {
         AccountRepository(

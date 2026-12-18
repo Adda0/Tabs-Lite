@@ -1,6 +1,8 @@
 package com.gbros.tabslite.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -13,6 +15,23 @@ import kotlinx.coroutines.flow.Flow
 /** Reads and writes songs, tab settings and choices that only this device owns. */
 @Dao
 interface LocalDataAccess {
+    /** The song identity of every stored version, for folded cross-source grouping. */
+    @Query(
+        "SELECT id, song_id, song_name, artist_name, " +
+            "EXISTS(SELECT 1 FROM playlist_entry WHERE playlist_entry.tab_id = tabs.id) AS in_playlist FROM tabs"
+    )
+    fun observeTabSongs(): Flow<List<TabSong>>
+
+    /** Downloaded/local rows and their device metadata, with playlist priority for suggestion ties. */
+    @Query(
+        "SELECT tabs.*, tab_local_data.*, playlist_entry.entry_id, playlist_entry.playlist_id FROM tabs " +
+            "LEFT JOIN tab_local_data ON tab_local_data.tab_id = tabs.id " +
+            "LEFT JOIN playlist_entry ON playlist_entry.tab_id = tabs.id " +
+            "LEFT JOIN playlist ON playlist.id = playlist_entry.playlist_id " +
+            "WHERE tabs.content != '' ORDER BY playlist.id DESC, tabs.votes DESC"
+    )
+    fun observeDownloadedTabsForSearch(): Flow<List<LocalSongSearchRow>>
+
     @Query("SELECT * FROM tab_local_data WHERE tab_id = :tabId")
     fun observeTabLocalData(tabId: String): Flow<TabLocalData?>
 
@@ -45,6 +64,18 @@ interface LocalDataAccess {
 
     @Upsert
     suspend fun upsertAll(data: List<TabLocalData>)
+
+    @Query("UPDATE tab_local_data SET tempo = :tempo WHERE tab_id = :tabId")
+    suspend fun updateTempo(tabId: String, tempo: String)
+
+    /** Refresh downloaded headers without resetting tags, transposes or other device choices. */
+    @Transaction
+    suspend fun saveDownloadedMetadata(data: List<TabLocalData>) {
+        for (row in data) {
+            insertIfMissing(row)
+            updateTempo(row.tabId, row.tempo)
+        }
+    }
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfMissing(data: TabLocalData)
@@ -200,3 +231,20 @@ interface LocalDataAccess {
     """)
     suspend fun getAuthoredTabsExport(): List<AuthoredTabExport>
 }
+
+/** Projection used to match versions by folded title and artist without changing the tabs schema. */
+data class TabSong(
+    @ColumnInfo(name = "id") val tabId: String,
+    @ColumnInfo(name = "song_id") val songId: String,
+    @ColumnInfo(name = "song_name") val songName: String,
+    @ColumnInfo(name = "artist_name") val artistName: String,
+    @ColumnInfo(name = "in_playlist") val inPlaylist: Boolean,
+)
+
+/** A downloaded tab with its local search metadata and optional playlist membership. */
+data class LocalSongSearchRow(
+    @Embedded val tab: Tab,
+    @Embedded val localData: TabLocalData?,
+    @ColumnInfo(name = "entry_id") val entryId: Int?,
+    @ColumnInfo(name = "playlist_id") val playlistId: Int?,
+)

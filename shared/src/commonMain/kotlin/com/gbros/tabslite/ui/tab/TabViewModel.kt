@@ -55,6 +55,7 @@ import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.TabViewMode
+import com.gbros.tabslite.data.tab.sortedAsVersions
 import com.gbros.tabslite.data.tab.displayedContent
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.countChords
@@ -1061,7 +1062,9 @@ class TabViewModel(
             if (key == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.type == key.type } }
+                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions ->
+                    versions.filter { it.type == key.type }.sortedAsVersions()
+                }
             }
         }
 

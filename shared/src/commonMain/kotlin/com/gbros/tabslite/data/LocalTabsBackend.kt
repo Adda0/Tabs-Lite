@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.RatingResult
+import com.gbros.tabslite.utilities.SongSources
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -16,11 +17,13 @@ class LocalTabsBackend(
     private val proxy: TabsBackend,
     database: AppDatabase,
     private val clock: Clock = Clock.System,
+    private val songbooks: SongbookClient = SongbookClient(),
 ) : TabsBackend by proxy {
     private val tabs = database.dataAccess()
     private val local = database.localDataAccess()
 
     override suspend fun fetchTab(tabId: String): Tab {
+        if (SongSources.sourceOf(tabId) != null) return downloadSongbook(tabId).tabs.first { it.tabId == tabId }
         if (tabId.startsWith(TAB_PREFIX)) return ownedTab(tabId)
         if (looksLikeLegacyId(tabId)) {
             tabs.getTabs(listOf(tabId)).firstOrNull(::isOwned)?.let { return it }
@@ -29,14 +32,16 @@ class LocalTabsBackend(
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
+        val songbookTabs = tabIds.filter { SongSources.sourceOf(it) != null }.flatMap { downloadSongbook(it).tabs }
         val ownIds = tabIds.filter { it.startsWith(TAB_PREFIX) || looksLikeLegacyId(it) }
         val own = if (ownIds.isEmpty()) emptyList() else tabs.getTabs(ownIds).filter(::isOwned)
-        val publicIds = tabIds.filterNot { id -> id.startsWith(TAB_PREFIX) || own.any { it.tabId == id } }
-        return withPublicTabs(own) { if (publicIds.isEmpty()) emptyList() else proxy.fetchTabs(publicIds) }
+        val publicIds = tabIds.filterNot { id -> SongSources.sourceOf(id) != null || id.startsWith(TAB_PREFIX) || own.any { it.tabId == id } }
+        return withPublicTabs(own + songbookTabs) { if (publicIds.isEmpty()) emptyList() else proxy.fetchTabs(publicIds) }
             .ifEmpty { throw NotFoundException("No matching tabs") }
     }
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> {
+        if (SongSources.sourceOf(songId) != null) return downloadSongbook(songId).tabs
         val own = local.getAuthoredTabsBySongId(songId)
         return if (songId.startsWith(SONG_PREFIX) || (looksLikeLegacyId(songId) && own.isNotEmpty())) {
             own
@@ -47,6 +52,13 @@ class LocalTabsBackend(
 
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> =
         withPublicTabs(local.getAuthoredTabsBySongName(songName)) { proxy.fetchTabsBySongName(songName, allowPending) }
+
+    private suspend fun downloadSongbook(tabId: String): SongbookDownload {
+        val downloaded = songbooks.download(tabId)
+        tabs.upsertAll(downloaded.tabs)
+        local.saveDownloadedMetadata(downloaded.localData)
+        return downloaded
+    }
 
     private suspend fun withPublicTabs(own: List<Tab>, fetch: suspend () -> List<Tab>): List<Tab> {
         val public = try {

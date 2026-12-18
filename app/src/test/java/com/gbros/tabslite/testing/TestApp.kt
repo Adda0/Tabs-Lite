@@ -22,11 +22,17 @@ import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.SongbookClient
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.DownloadedSong
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.SongSearchHit
+import com.gbros.tabslite.utilities.SongSource
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
@@ -104,6 +110,14 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * The internet, as far as the app can tell
      */
     val backend = FakeTabsBackend()
+
+    /** Songbook responses, replacing real site requests in search/source scenarios. */
+    var songbookSearch: suspend (SongSource, String) -> List<SongSearchHit> = { _, _ -> emptyList() }
+    var songbookDownload: suspend (String) -> List<DownloadedSong> = { id -> throw NotFoundException("No fake songbook $id") }
+    private val songbooks = SongbookClient(
+        searchSource = { source, query -> songbookSearch(source, query) },
+        downloadPage = { id -> songbookDownload(id) },
+    )
 
     /**
      * The account server: who's signed in, Pro entitlements, and the account functions
@@ -219,6 +233,27 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun scenario(block: TestApp.() -> Unit) {
         block()
+    }
+
+    /** Store a downloaded/local row directly, including its device-owned search metadata. */
+    fun storeDownloaded(tab: Tab, localData: TabLocalData? = null) {
+        TestScope(dispatcher).launch {
+            dataAccess.upsert(tab)
+            if (localData != null) database.localDataAccess().upsert(localData)
+        }
+        settle()
+    }
+
+    fun storedTabs(songId: String): List<Tab> {
+        val result = TestScope(dispatcher).async { dataAccess.getTabsBySongId(songId).first() }
+        settle()
+        return result.getCompleted()
+    }
+
+    fun storedLocalData(tabId: String): TabLocalData? {
+        val result = TestScope(dispatcher).async { database.localDataAccess().getTabLocalData(tabId) }
+        settle()
+        return result.getCompleted()
     }
 
     /**
@@ -694,8 +729,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        val tabsBackend = if (edition == Edition.FOSS) LocalTabsBackend(backend, database, clock) else backend
-        tabs = TabRepository(dataAccess, tabsBackend, clock)
+        val tabsBackend = if (edition == Edition.FOSS) LocalTabsBackend(backend, database, clock, songbooks) else backend
+        tabs = TabRepository(dataAccess, tabsBackend, clock, localData = database.localDataAccess(), songbooks = songbooks)
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,

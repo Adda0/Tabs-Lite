@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,7 +13,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,6 +26,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.TabTypeBadge
 import com.gbros.tabslite.ui.common.label
+import com.gbros.tabslite.ui.common.tabOriginLabel
 
 @Composable
 fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
@@ -32,28 +36,38 @@ fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
             .focusable()
             .fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .absolutePadding(5.dp, 5.dp, 5.dp, 5.dp)
                 .fillMaxWidth()
         ) {
-            Text(
-                text = result.song.songName,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = result.song.artistName,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                for ((type, count) in result.typeCounts) {
-                    TabTypeBadge(text = stringResource(R.string.search_result_type_count, type.label(), count))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = result.song.songName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = result.song.artistName,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                FlowRow(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for ((type, count) in result.typeCounts) {
+                        TabTypeBadge(text = stringResource(R.string.search_result_type_count, type.label(), count))
+                    }
                 }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(pluralStringResource(R.plurals.num_song_versions, result.versionCount, result.versionCount))
+                Text(
+                    text = result.origins.joinToString(", ") { tabOriginLabel(it) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

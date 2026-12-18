@@ -47,6 +47,7 @@ import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.navigationBarPadding
+import com.gbros.tabslite.ui.common.tabVersionLabels
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
@@ -166,10 +167,11 @@ fun SongVersionScreen(
             }
         }
 
+        val versionLabels = tabVersionLabels(state.versions)
         CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
             LazyColumn(contentPadding = sides) {
                 items(state.versions, key = { it.tabId }) { version ->
-                    SongVersionListItem(version = version) {
+                    SongVersionListItem(version = version, label = versionLabels.getValue(version.tabId)) {
                         onNavigateToTab(version.tabId)
                     }
                 }
@@ -183,7 +185,7 @@ fun SongVersionScreen(
 }
 
 @Composable
-private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
+private fun SongVersionListItem(version: Tab, label: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
@@ -196,9 +198,8 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
                 .padding(all = 5.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                val title = stringResource(R.string.tab_version_number, version.version)
                 Text(
-                    text = if (version.part.isBlank()) title else "$title · ${version.part}",
+                    text = if (version.part.isBlank()) label else "$label · ${version.part}",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 val details = versionDetails(version)

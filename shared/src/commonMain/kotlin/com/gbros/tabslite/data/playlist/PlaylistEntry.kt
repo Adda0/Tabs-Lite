@@ -3,6 +3,9 @@ package com.gbros.tabslite.data.playlist
 import com.gbros.tabslite.utilities.AppLog
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
+import androidx.room.Ignore
+import com.gbros.tabslite.data.tab.TabLocalData
+import com.gbros.tabslite.utilities.SearchSnippet
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Relation
@@ -163,4 +166,6 @@ data class TabSuggestion(
     @Embedded val tab: Tab,
     @ColumnInfo(name = "entry_id") val entryId: Int?,
     @ColumnInfo(name = "playlist_id") val playlistId: Int?,
+    @Ignore val snippet: SearchSnippet? = null,
+    @Ignore val localData: TabLocalData? = null,
 )

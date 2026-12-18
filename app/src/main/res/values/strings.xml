@@ -500,6 +500,11 @@
     <string name="chord_commonness_rare" translation_description="How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet">Rare: in few songs.</string>
     <string name="tab_version_number">Version %d</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
+    <string name="tab_origin_local_edit">Local edit</string>
+    <string name="tab_origin_local_author">On this device</string>
+    <string name="tab_origin_local_file">Local file</string>
+    <string name="language_cz">Czech</string>
+    <string name="language_en">English</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
     <string name="action_add_to_favorites" translation_description="Menu item that adds the tab to the Favorites playlist">Add to favorites</string>
     <string name="action_remove_from_favorites" translation_description="Menu item that removes the tab from the Favorites playlist">Remove from favorites</string>

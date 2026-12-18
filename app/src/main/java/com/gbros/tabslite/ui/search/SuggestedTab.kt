@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -10,12 +11,18 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -25,6 +32,7 @@ import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.parseTags
 
 /**
  * Whether the suggestion is a song in a playlist the user made: not one in Favorites or Popular
@@ -57,22 +65,62 @@ fun SuggestedTab(
                 imageVector = icon,
                 contentDescription = null
             )
-            Text(
-                text = suggestion.tab.songName,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row {
+                    Text(
+                        text = suggestion.tab.songName,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1
+                    )
 
-            Spacer(modifier = Modifier.weight(1f, fill=true))
+                    val language = when (suggestion.localData?.language) {
+                        "cz" -> stringResource(R.string.language_cz)
+                        "en" -> stringResource(R.string.language_en)
+                        else -> null
+                    }
+                    language?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 6.dp).align(Alignment.CenterVertically)
+                        )
+                    }
 
-            Text(
-                text = suggestion.tab.artistName,
-                fontStyle = FontStyle.Italic,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                modifier = Modifier
-                    .padding(start = 6.dp)
-            )
+                    Spacer(modifier = Modifier.weight(1f, fill=true))
+
+                    Text(
+                        text = suggestion.tab.artistName,
+                        fontStyle = FontStyle.Italic,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                }
+                suggestion.snippet?.let { snippet ->
+                    Text(
+                        text = buildAnnotatedString {
+                            append(snippet.text)
+                            snippet.highlights.forEach { addStyle(SpanStyle(fontWeight = FontWeight.Bold), it.first, it.last + 1) }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1
+                    )
+                }
+                val tags = suggestion.localData?.tags?.let(::parseTags).orEmpty()
+                if (tags.isNotEmpty()) {
+                    Text(
+                        text = tags.joinToString(" ") { "#$it" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.sortedAsVersionList
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -43,7 +44,7 @@ data class SongVersionUiState(
     val selectedType: TabType? = null,
 
     /**
-     * The song's versions of [selectedType], most voted first
+     * The song's versions of [selectedType], device-only versions first, then most voted
      */
     val versions: List<Tab> = emptyList(),
 
@@ -85,7 +86,7 @@ class SongVersionViewModel(
             songName = versions.firstOrNull()?.songName.orEmpty(),
             typeCounts = typeCounts,
             selectedType = selected,
-            versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+            versions = byType[selected].orEmpty().sortedAsVersionList(),
             searchQueryRevision = searchQueryRevision,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())

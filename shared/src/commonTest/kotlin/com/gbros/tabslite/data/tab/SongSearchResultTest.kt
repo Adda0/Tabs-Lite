@@ -43,6 +43,24 @@ class SongSearchResultTest {
     }
 
     @Test
+    fun foldedNamesAndArtistsMergeAcrossSources() {
+        val ug = Tab("ug", songId = "ug-song", songName = "Blowin' in the Wind", artistName = "Bob Dylan", type = "Chords")
+        val file = Tab(
+            "file",
+            songId = "local-song",
+            songName = "Blowin in the Wind",
+            artistName = "bob dylan",
+            type = "Chords",
+            tabAccessType = LOCAL_FILE_ACCESS_TYPE,
+        )
+
+        val result = SongSearchResult.groupBySong(listOf(ug, file)).single()
+        assertEquals(setOf(TabOrigin.UltimateGuitar, TabOrigin.LocalFile), result.origins.toSet())
+        assertEquals(2, result.versionCount)
+        assertEquals(mapOf(TabType.Chords to 2), result.typeCounts)
+    }
+
+    @Test
     fun theSearchTypesSettingIgnoresUnknownNames() {
         assertEquals(TabType.DEFAULT_SEARCH_TYPES, Settings.fromPreferences(emptyMap()).searchTabTypes)
         assertEquals(setOf(TabType.Tabs, TabType.Bass), Settings.fromPreferences(mapOf(Preference.SEARCH_TAB_TYPES to "Tabs,Harmonica,Bass")).searchTabTypes)

@@ -158,6 +158,7 @@ fun TabsSearchBar(
                     onQueryChange = state.onQueryChange,
                     onSearch = { q ->
                         if (q.isNotBlank()) {
+                            expanded = false
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
                             onSearch(q)
                         }
@@ -217,6 +218,7 @@ fun TabsSearchBar(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (searchSuggestion.isNotBlank()) {
+                                expanded = false
                                 UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.SUGGESTION)
                                 onSearch(searchSuggestion)
                             }

@@ -1162,6 +1162,7 @@ fun TabScreen(
                         shownKey(it, state.transpose + state.playingKey.capo, state.chords.useFlats, state.chords.chordNotation)
                     }.orEmpty(),
                     version = tab?.version ?: 0,
+                    currentTabId = tab?.tabId,
                     songVersions = state.songVersions,
                     onNavigateToTabById = onNavigateToTabByTabId,
                     belowVersions = if (hasChords) {

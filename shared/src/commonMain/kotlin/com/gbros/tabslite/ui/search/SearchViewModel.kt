@@ -118,12 +118,17 @@ class SearchViewModel(
      */
     private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending = false)
 
-    val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
+    /** Downloaded songs whose lyrics, tags or language match, not just their titles. */
+    private val localMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.localSearchResults(query)
+
+    val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches, localMatches) { pages, types, exactMatches, localMatches ->
         val active = types ?: TabType.DEFAULT_SEARCH_TYPES
         SearchUiState(
             query = query,
             // tabs named exactly the query include ones users created, which search doesn't return
-            results = SongSearchResult.groupBySong(pages.tabs + exactMatches.filter { it.tabType in active }),
+            results = SongSearchResult.groupBySong(
+                pages.tabs + exactMatches.filter { it.tabType in active } + localMatches.filter { it.tabType in active }
+            ),
             selectedTypes = if (letUserChooseTypes) types else null,
             loadingState = pages.loadingState,
             allResultsLoaded = pages.allLoaded,
@@ -165,6 +170,10 @@ class SearchViewModel(
                 val page = withTimeoutOrNull(PAGE_TIMEOUT) { currentSearch.nextPage() }
                     ?: withTimeoutOrNull(PAGE_TIMEOUT) { currentSearch.nextPage() }
                 when {
+                    page == null && currentSearch.cachedSongbookTabs.isNotEmpty() -> {
+                        pages.update { state -> state.copy(tabs = (state.tabs + currentSearch.cachedSongbookTabs).distinctBy { it.tabId }) }
+                        LoadingState.Error(Message.SearchTimeout)
+                    }
                     page == null -> LoadingState.Error(Message.SearchTimeout)
                     page.isEmpty() -> {
                         pages.update { it.copy(allLoaded = true) }

@@ -12,6 +12,9 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.songKey
+import com.gbros.tabslite.utilities.LocalSearchResult
+import com.gbros.tabslite.utilities.LocalSongSearchIndex
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
@@ -31,7 +34,10 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.fetchAndUpdate
 import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -45,6 +51,8 @@ class TabRepository(
      * The time invites are made and checked by
      */
     private val clock: Clock = Clock.System,
+    private val localData: LocalDataAccess? = null,
+    private val songbooks: SongbookClient? = null,
 ) {
 
     //#region tabs
@@ -150,19 +158,38 @@ class TabRepository(
     }
 
     /**
-     * Every stored version of a song that's listed with it. Anyone with a pending tab's link can
-     * open it, but pending, private and taken-down tabs are only listed among their song's versions
+     * Every stored version of a song that's listed with it, including rows from other sources with
+     * the same folded title and artist. Anyone with a pending tab's link can open it, but pending,
+     * private and taken-down tabs are only listed among their song's versions
      * if they're [includeTabId] (the tab that's open), written by [viewerUid] (the signed-in user)
      * or saved in a playlist.
      */
-    fun observeVersions(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>> =
-        dataAccess.getTabsBySongId(songId, includeTabId, viewerUid)
+    private fun Tab.isVisibleInVersionList(includeTabId: String?, viewerUid: String?): Boolean =
+        (status != Tab.STATUS_PENDING && status != Tab.STATUS_PRIVATE && status != Tab.STATUS_TAKEDOWN) ||
+            tabId == includeTabId || (viewerUid != null && contributorUserId == viewerUid)
+
+    fun observeVersions(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>> {
+        val local = localData ?: return dataAccess.getTabsBySongId(songId, includeTabId, viewerUid)
+        return local.observeTabSongs().map { rows ->
+            val keys = rows.filter { it.songId == songId }.mapTo(mutableSetOf()) { songKey(it.songName, it.artistName) }
+            val ids = rows.filter { it.songId == songId || songKey(it.songName, it.artistName) in keys }.map { it.tabId }
+            val membership = rows.associate { it.tabId to it.inPlaylist }
+            ids.chunked(MAX_QUERY_IDS).flatMap { dataAccess.getTabs(it) }
+                .filter { membership[it.tabId] == true || it.isVisibleInVersionList(includeTabId, viewerUid) }
+        }
+    }
 
     /**
      * Store every version of a song, including ones other users created, which search doesn't return
      */
     suspend fun refreshVersions(songId: String) {
-        dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+        val stored = localData?.getStoredSongTab(songId)
+        if (stored?.isDeviceOnly == true) {
+            dataAccess.insertTabsIfMissing(songbooks?.search(stored.songName).orEmpty())
+            dataAccess.upsertAll(backend.fetchTabsBySongName(stored.songName, allowPending = false))
+        } else {
+            dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+        }
     }
 
     /**
@@ -183,7 +210,17 @@ class TabRepository(
     /**
      * The stored tabs whose song is named exactly [songName], only approved ones unless [allowPending]
      */
-    fun observeExactMatches(songName: String, allowPending: Boolean): Flow<List<Tab>> = dataAccess.getTabsBySongName(songName, allowPending)
+    fun observeExactMatches(songName: String, allowPending: Boolean): Flow<List<Tab>> {
+        val local = localData ?: return dataAccess.getTabsBySongName(songName, allowPending)
+        val name = songKey(songName, "").first
+        return local.observeTabSongs().map { rows ->
+            val matching = rows.filter { songKey(it.songName, "").first == name }
+            matching.map { it.tabId }.chunked(MAX_QUERY_IDS).flatMap { dataAccess.getTabs(it) }.filter {
+                allowPending || it.isDeviceOnly ||
+                    (it.status != Tab.STATUS_PENDING && it.status != Tab.STATUS_PRIVATE && it.status != Tab.STATUS_TAKEDOWN)
+            }
+        }
+    }
 
     /**
      * Store the tabs whose song is named exactly [songName]
@@ -276,6 +313,8 @@ class TabRepository(
      */
     fun search(query: String, artistId: String?, types: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES) = Search(query, artistId, types)
 
+    private data class FetchedPage(val tabs: List<Tab>, val advanceRemotePage: Boolean = true)
+
     /**
      * One search, a page at a time. Each page's tabs are stored (without their content), so the
      * song's versions can be shown without downloading each one.
@@ -285,6 +324,11 @@ class TabRepository(
          * The most recently fetched page
          */
         private var currentPage = 0
+        private var songbookTabs: List<Tab>? = null
+        private var deferredFailure: Exception? = null
+
+        /** Rows already completed by public songbooks, if the other backend timed out instead. */
+        val cachedSongbookTabs: List<Tab> get() = songbookTabs.orEmpty()
 
         /**
          * The next page of results. When there are no results but a "did you mean" query, searches
@@ -302,13 +346,13 @@ class TabRepository(
                     // only move on once the page has arrived, so a page that failed or was cancelled
                     // (e.g. timed out) is asked for again next time rather than skipped
                     val results = fetchPage(currentPage + 1)
-                    if (results.isNotEmpty()) {
-                        currentPage++
-                    }
-                    return results
+                    if (results.tabs.isNotEmpty() && results.advanceRemotePage) currentPage++
+                    return results.tabs
                 } catch (ex: DidYouMeanException) {
                     // no results, but a suggested alternate query available; automatically try that
                     currentPage = 0
+                    songbookTabs = null
+                    deferredFailure = null
                     query = ex.didYouMean
                 }
             }
@@ -321,32 +365,57 @@ class TabRepository(
         /**
          * @throws DidYouMeanException if there are no results, but there's a suggested query
          */
-        private suspend fun fetchPage(page: Int): List<Tab> {
+        private suspend fun fetchPage(page: Int): FetchedPage {
+            deferredFailure?.let { deferredFailure = null; throw it }
             AppLog.d(TAG, "starting search page $page artist $artistId")
             val hasQuery = query.isNotBlank()
             val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
-            val searchResult = try {
-                backend.search(query, artistId, page, types)
-            } catch (ex: CancellationException) {
-                throw ex // the user left, or the screen gave up waiting: not a failed search
-            } catch (ex: Exception) {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
-                throw ex
-            }
+            return coroutineScope {
+                val songbookClient = songbooks
+                val cached = if (page == 1) songbookTabs else null
+                val songbookJob = if (songbookClient != null && page == 1 && hasQuery && artistId == null && TabType.Chords in types && cached == null) {
+                    async {
+                        songbookClient.search(query).also { results ->
+                            dataAccess.insertTabsIfMissing(results)
+                            songbookTabs = results
+                        }
+                    }
+                } else null
 
-            return if (!searchResult.didYouMean.isNullOrBlank()) {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.DID_YOU_MEAN, resultCount = 0)
-                throw DidYouMeanException(searchResult.didYouMean!!)
-            } else if (searchResult.getSongs().isEmpty()) {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.NO_RESULTS, resultCount = 0)
-                listOf()  // all search results have been fetched
-            } else {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.RESULTS, searchResult.getSongs().size)
-                // store every version, so the song's versions can be shown without loading each one
-                dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
-
-                AppLog.d(TAG, "Successful search, page $page.  Results: ${searchResult.getSongs().size}")
-                searchResult.getTabsInOrder()
+                try {
+                    val searchResult = try {
+                        backend.search(query, artistId, page, types)
+                    } catch (ex: CancellationException) {
+                        throw ex // the user left, or the screen gave up waiting: not a failed search
+                    } catch (ex: Exception) {
+                        UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
+                        throw ex
+                    }
+                    val sourceTabs = cached ?: songbookJob?.await().orEmpty()
+                    val songs = searchResult.getSongs()
+                    val remoteTabs = if (!searchResult.didYouMean.isNullOrBlank()) {
+                        UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.DID_YOU_MEAN, resultCount = 0)
+                        throw DidYouMeanException(searchResult.didYouMean!!)
+                    } else if (songs.isEmpty()) {
+                        UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.NO_RESULTS, resultCount = 0)
+                        emptyList()
+                    } else {
+                        UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.RESULTS, songs.size)
+                        // store every version, so the song's versions can be shown without loading each one
+                        dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
+                        AppLog.d(TAG, "Successful search, page $page.  Results: ${songs.size}")
+                        searchResult.getTabsInOrder()
+                    }
+                    FetchedPage(remoteTabs + sourceTabs)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    val sourceTabs = cached ?: songbookJob?.await().orEmpty()
+                    if (sourceTabs.isEmpty()) throw ex
+                    // Show usable songbook hits, then surface the UG failure for an explicit retry.
+                    deferredFailure = ex
+                    FetchedPage(sourceTabs, advanceRemotePage = false)
+                }
             }
         }
     }
@@ -357,10 +426,31 @@ class TabRepository(
 
     //#region suggestions
 
+    private fun searchDownloaded(rows: List<LocalSongSearchRow>, query: String): List<LocalSearchResult> =
+        LocalSongSearchIndex(
+            tabs = rows.map { it.tab },
+            localDataByTabId = rows.mapNotNull { row -> row.localData?.let { row.tab.tabId to it } }.toMap(),
+        ).search(query)
+
+    /** Downloaded/local full-text matches for merging into the main search results. */
+    fun localSearchResults(query: String): Flow<List<Tab>> {
+        val local = localData ?: return flowOf(emptyList())
+        return local.observeDownloadedTabsForSearch().map { rows -> searchDownloaded(rows, query).map { it.tab } }
+    }
+
     /**
      * Up to 7 downloaded songs matching [query], with the playlist entry each is in, if any
      */
-    fun tabSuggestions(query: String): Flow<List<TabSuggestion>> = dataAccess.findMatchingSongs(query)
+    fun tabSuggestions(query: String): Flow<List<TabSuggestion>> {
+        val local = localData ?: return dataAccess.findMatchingSongs(query)
+        return local.observeDownloadedTabsForSearch().map { rows ->
+            val byTabId = rows.distinctBy { it.tab.tabId }.associateBy { it.tab.tabId }
+            searchDownloaded(rows, query).take(7).mapNotNull { result ->
+                val row = byTabId[result.tab.tabId] ?: return@mapNotNull null
+                TabSuggestion(result.tab, row.entryId, row.playlistId, result.snippet, result.localData)
+            }
+        }
+    }
 
     /**
      * The stored search suggestions for [query]. Fetch them with [refreshSearchSuggestions].
@@ -675,6 +765,8 @@ class TabRepository(
     //#endregion
 
     companion object {
+        private const val MAX_QUERY_IDS = 500
+
         /**
          * How many simpler chords to look for in place of one with no shapes
          */
