@@ -737,12 +737,12 @@ interface DataAccess {
     /** Keep rapid taps from overwriting one another's selection. */
     @Transaction
     suspend fun updateTagFilter(tagKey: String, toggle: Boolean) {
-        val selected = Settings.parseTagFilter(getPreferenceValue(Preference.TAG_FILTER))
+        val selected = ForkSettings.parseTagFilter(getPreferenceValue(ForkPreference.TAG_FILTER))
         if (!selected.add(tagKey)) {
             if (!toggle) return
             selected.remove(tagKey)
         }
-        upsert(Preference(Preference.TAG_FILTER, selected.joinToString(",")))
+        upsert(Preference(ForkPreference.TAG_FILTER, selected.joinToString(",")))
     }
 
     /** Saves [preferences] in one write, so nothing sees some of them changed and not others */

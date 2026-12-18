@@ -21,8 +21,6 @@ data class Preference(
     @ColumnInfo(name = "value") val value: String = "",
 ) {
     companion object {
-        const val LOCAL_FILES_SORT: String = "LOCAL_FILES_SORT"
-        const val TAG_FILTER: String = "TAG_FILTER"
         /** The order the Favorites playlist is shown in */
         const val FAVORITES_SORT: String = "FAVORITES_SORT"
 
@@ -60,15 +58,6 @@ data class Preference(
 
         /** The [FontStyle] tabs are shown in */
         const val FONT_STYLE: String = "FONT_STYLE"
-
-        const val EXPAND_SECTION_REFERENCES: String = "EXPAND_SECTION_REFERENCES"
-        const val CHORD_HINTS: String = "CHORD_HINTS"
-        const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
-        const val DEFAULT_COLUMN_COUNT = 1
-        const val COLUMN_COUNT_DEFAULT = "TWO_COLUMN_VIEW_DEFAULT"
-        const val HIDE_TAB_DETAILS = "HIDE_TAB_DETAILS"
-        const val HEADER_DIAGRAMS = "HEADER_DIAGRAMS"
-        const val HIDE_BLANK_LINES = "HIDE_BLANK_LINES"
 
         /**
          * The [PageTurnerMode]: what a Bluetooth page turner or foot pedal press does on the tab
@@ -176,9 +165,6 @@ data class Preference(
          */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
-        /** SAF grants belong to this install; backup restores cannot reuse them. */
-        const val LOCAL_IMPORT_FOLDER_URIS = "LOCAL_IMPORT_FOLDER_URI"
-
         /**
          * The rows that belong to this install rather than to the user, which are forgotten when a
          * backup is restored onto a device: the client ID sent to ultimate-guitar.com (a new
@@ -191,7 +177,7 @@ data class Preference(
             PENDING_SIGN_IN_EMAIL,
             LAST_ACTIVE_REPORT_DAY,
             LAST_TAB_CACHE_CLEAR,
-            LOCAL_IMPORT_FOLDER_URIS,
+            ForkPreference.LOCAL_IMPORT_FOLDER_URIS,
         )
     }
 }

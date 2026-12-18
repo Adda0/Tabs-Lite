@@ -8,6 +8,7 @@ import android.provider.DocumentsContract.Document
 import androidx.room.withTransaction
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.ForkPreference
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordMarker
@@ -59,7 +60,7 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
     private val lock = Mutex()
 
     val folders: Flow<List<Uri>> = dao.observePreferences().map { rows ->
-        parseFolders(rows.firstOrNull { it.name == Preference.LOCAL_IMPORT_FOLDER_URIS }?.value)
+        parseFolders(rows.firstOrNull { it.name == ForkPreference.LOCAL_IMPORT_FOLDER_URIS }?.value)
     }
 
     val rescansOnStart: Flow<Boolean> = dao.observePreferences().map { rows ->
@@ -98,10 +99,10 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
         if (dao.getPreferenceValue(STARTUP_PREF).toBoolean()) rescan()
     }
 
-    private suspend fun readFolders() = parseFolders(dao.getPreferenceValue(Preference.LOCAL_IMPORT_FOLDER_URIS))
+    private suspend fun readFolders() = parseFolders(dao.getPreferenceValue(ForkPreference.LOCAL_IMPORT_FOLDER_URIS))
 
     private suspend fun saveFolders(folders: List<Uri>) =
-        dao.upsert(Preference(Preference.LOCAL_IMPORT_FOLDER_URIS, folders.joinToString("\n")))
+        dao.upsert(Preference(ForkPreference.LOCAL_IMPORT_FOLDER_URIS, folders.joinToString("\n")))
 
     private fun parseFolders(value: String?): List<Uri> = value.orEmpty().lineSequence()
         .map(String::trim).filter(String::isNotEmpty).map(Uri::parse).distinct().toList()

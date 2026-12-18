@@ -86,7 +86,7 @@ interface LocalDataAccess {
     @Transaction
     suspend fun setColumnCount(tabId: String, count: Int) {
         insertIfMissing(TabLocalData(tabId))
-        updateColumnCount(tabId, count.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT))
+        updateColumnCount(tabId, count.coerceAtLeast(ForkPreference.DEFAULT_COLUMN_COUNT))
     }
 
     @Query("UPDATE tab_local_data SET column_count_set = 0 WHERE column_count_set = 1")

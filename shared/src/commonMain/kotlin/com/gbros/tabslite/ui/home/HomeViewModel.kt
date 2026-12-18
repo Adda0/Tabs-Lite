@@ -15,6 +15,9 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.ForkSettings
+import com.gbros.tabslite.data.setLocalFilesSort
+import com.gbros.tabslite.data.toggleTagFilter
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -78,7 +81,7 @@ data class SongListUiState(
 data class HomeUiState(
     val favorites: SongListUiState = SongListUiState(sortBy = Settings().favoritesSort),
     val popular: SongListUiState = SongListUiState(sortBy = Settings().popularSort),
-    val localFiles: SongListUiState = SongListUiState(sortBy = Settings().localFilesSort),
+    val localFiles: SongListUiState = SongListUiState(sortBy = ForkSettings().localFilesSort),
     val tonight: SongListUiState = SongListUiState(sortBy = SortBy.LastPlayed),
     val lastPlayed: Map<String, Long> = emptyMap(),
     val playCounts: Map<String, Int> = emptyMap(),
@@ -290,16 +293,16 @@ class HomeViewModel(
         combine(localSongLists, selection.state) { local, selection -> local to selection },
     ) { favorites, popular, playlistList, settings, localState ->
         val (local, selection) = localState
-        val localDisplay = displaySongs(local.localSongs, local.metadata, settings.tagFilter, settings.localFilesSort, local.lastPlayed, local.playCounts)
+        val localDisplay = displaySongs(local.localSongs, local.metadata, settings.fork.tagFilter, settings.fork.localFilesSort, local.lastPlayed, local.playCounts)
         HomeUiState(
-            favorites = SongListUiState(displaySongs(favorites, local.metadata, settings.tagFilter, settings.favoritesSort, local.lastPlayed, local.playCounts).songs, settings.favoritesSort),
-            popular = SongListUiState(displaySongs(popular, local.metadata, settings.tagFilter, settings.popularSort, local.lastPlayed, local.playCounts).songs, settings.popularSort),
-            localFiles = SongListUiState(localDisplay.songs, settings.localFilesSort),
-            tonight = SongListUiState(displaySongs(local.tonight, local.metadata, settings.tagFilter, SortBy.LastPlayed, local.lastPlayed, local.playCounts).songs, SortBy.LastPlayed),
+            favorites = SongListUiState(displaySongs(favorites, local.metadata, settings.fork.tagFilter, settings.favoritesSort, local.lastPlayed, local.playCounts).songs, settings.favoritesSort),
+            popular = SongListUiState(displaySongs(popular, local.metadata, settings.fork.tagFilter, settings.popularSort, local.lastPlayed, local.playCounts).songs, settings.popularSort),
+            localFiles = SongListUiState(localDisplay.songs, settings.fork.localFilesSort),
+            tonight = SongListUiState(displaySongs(local.tonight, local.metadata, settings.fork.tagFilter, SortBy.LastPlayed, local.lastPlayed, local.playCounts).songs, SortBy.LastPlayed),
             lastPlayed = local.lastPlayed,
             playCounts = local.playCounts,
             availableTags = localDisplay.tags,
-            selectedTags = settings.tagFilter,
+            selectedTags = settings.fork.tagFilter,
             playlists = sortPlaylists(playlistList, settings.playlistSort),
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,

@@ -7,7 +7,6 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
@@ -25,11 +24,10 @@ import kotlinx.serialization.json.Json
  * unreadable row means the default.
  */
 data class Settings(
+    val fork: ForkSettings = ForkSettings(),
     val favoritesSort: SortBy = SortBy.DateAdded,
     val popularSort: SortBy = SortBy.Popularity,
     val playlistSort: PlaylistsSortBy = PlaylistsSortBy.Name,
-    val localFilesSort: SortBy = SortBy.Name,
-    val tagFilter: Set<String> = emptySet(),
 
     /**
      * The last-used autoscroll speed slider position (0 to 1), for tabs without their own saved speed
@@ -103,13 +101,6 @@ data class Settings(
      * tab opens the file picker straight away
      */
     val importTabFormatsDismissed: Boolean = false,
-    val expandSectionReferences: Boolean = true,
-    val chordHints: Boolean = false,
-    val tabViewMode: TabViewMode = TabViewMode.Normal,
-    val columnCountDefault: Int = Preference.DEFAULT_COLUMN_COUNT,
-    val hideTabDetails: Boolean = false,
-    val headerDiagrams: Boolean = false,
-    val hideBlankLines: Boolean = false,
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
@@ -150,11 +141,10 @@ data class Settings(
         fun fromPreferences(values: Map<String, String>): Settings {
             val defaults = Settings()
             return Settings(
+                fork = ForkSettings.fromPreferences(values),
                 favoritesSort = values[Preference.FAVORITES_SORT].toEnumOr(defaults.favoritesSort),
                 popularSort = values[Preference.POPULAR_SORT].toEnumOr(defaults.popularSort),
                 playlistSort = values[Preference.PLAYLIST_SORT].toEnumOr(defaults.playlistSort),
-                localFilesSort = values[Preference.LOCAL_FILES_SORT].toEnumOr(defaults.localFilesSort),
-                tagFilter = parseTagFilter(values[Preference.TAG_FILTER]),
                 autoscrollSpeed = values[Preference.AUTOSCROLL_DELAY]?.toFloatOrNull() ?: defaults.autoscrollSpeed,
                 instrument = values[Preference.INSTRUMENT].toEnumOr(defaults.instrument),
                 useFlats = values[Preference.USE_FLATS]?.toBooleanStrictOrNull() ?: defaults.useFlats,
@@ -182,22 +172,8 @@ data class Settings(
                 chordTunings = parseChordTunings(values[Preference.CHORD_TUNINGS]),
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
-                expandSectionReferences = values[Preference.EXPAND_SECTION_REFERENCES]?.toBooleanStrictOrNull() ?: defaults.expandSectionReferences,
-                chordHints = values[Preference.CHORD_HINTS]?.toBooleanStrictOrNull() ?: defaults.chordHints,
-                tabViewMode = values[Preference.TAB_VIEW_MODE].toEnumOr(defaults.tabViewMode),
-                columnCountDefault = parseColumnCount(values[Preference.COLUMN_COUNT_DEFAULT]),
-                hideTabDetails = values[Preference.HIDE_TAB_DETAILS]?.toBooleanStrictOrNull() ?: defaults.hideTabDetails,
-                headerDiagrams = values[Preference.HEADER_DIAGRAMS]?.toBooleanStrictOrNull() ?: defaults.headerDiagrams,
-                hideBlankLines = values[Preference.HIDE_BLANK_LINES]?.toBooleanStrictOrNull() ?: defaults.hideBlankLines,
             )
         }
-
-        private fun parseColumnCount(value: String?): Int =
-            value?.toIntOrNull()?.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT)
-                ?: if (value.equals("true", ignoreCase = true)) 2 else Preference.DEFAULT_COLUMN_COUNT
-
-        internal fun parseTagFilter(value: String?): MutableSet<String> =
-            value.orEmpty().split(',').filterTo(mutableSetOf()) { it.isNotEmpty() }
 
         /**
          * The known tunings in a JSON map of instrument name to tuning notes; unknown instruments
@@ -253,7 +229,7 @@ data class Settings(
 /**
  * Reads and saves the user's [Settings]
  */
-class SettingsRepository(private val dataAccess: DataAccess) {
+class SettingsRepository(internal val dataAccess: DataAccess) {
     /**
      * The current settings, updated whenever one changes
      */
@@ -271,9 +247,6 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setFavoritesSort(sortBy: SortBy) = save(Preference.FAVORITES_SORT, sortBy.name)
     suspend fun setPopularSort(sortBy: SortBy) = save(Preference.POPULAR_SORT, sortBy.name)
     suspend fun setPlaylistSort(sortBy: PlaylistsSortBy) = save(Preference.PLAYLIST_SORT, sortBy.name)
-    suspend fun setLocalFilesSort(sortBy: SortBy) = save(Preference.LOCAL_FILES_SORT, sortBy.name)
-    suspend fun toggleTagFilter(tagKey: String) = dataAccess.updateTagFilter(tagKey, toggle = true)
-    suspend fun selectTagFilter(tagKey: String) = dataAccess.updateTagFilter(tagKey, toggle = false)
     suspend fun setAutoscrollSpeed(sliderPosition: Float) = save(Preference.AUTOSCROLL_DELAY, sliderPosition.toString())
     suspend fun setInstrument(instrument: Instrument) = save(Preference.INSTRUMENT, instrument.name)
     suspend fun setUseFlats(useFlats: Boolean) = save(Preference.USE_FLATS, useFlats.toString())
@@ -282,14 +255,6 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
     suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
-    suspend fun setExpandSectionReferences(expand: Boolean) = save(Preference.EXPAND_SECTION_REFERENCES, expand.toString())
-    suspend fun setChordHints(show: Boolean) = save(Preference.CHORD_HINTS, show.toString())
-    suspend fun setTabViewMode(mode: TabViewMode) = save(Preference.TAB_VIEW_MODE, mode.name)
-    suspend fun setColumnCountDefault(count: Int) =
-        save(Preference.COLUMN_COUNT_DEFAULT, count.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT).toString())
-    suspend fun setHideTabDetails(hide: Boolean) = save(Preference.HIDE_TAB_DETAILS, hide.toString())
-    suspend fun setHeaderDiagrams(show: Boolean) = save(Preference.HEADER_DIAGRAMS, show.toString())
-    suspend fun setHideBlankLines(hide: Boolean) = save(Preference.HIDE_BLANK_LINES, hide.toString())
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =

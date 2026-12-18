@@ -8,6 +8,8 @@ import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.ForkSettings
+import com.gbros.tabslite.data.setColumnCountDefault
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -61,7 +63,7 @@ data class AdvancedSettingsUiState(
      * How chord and note names are shown
      */
     val chordNotation: ChordNotation = Settings().chordNotation,
-    val columnCountDefault: Int = Settings().columnCountDefault,
+    val columnCountDefault: Int = ForkSettings().columnCountDefault,
 ) {
     /**
      * Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner)
@@ -89,7 +91,7 @@ class AdvancedSettingsViewModel(
             isPlus = isPlus,
             proAvailable = account.proAvailable,
             chordNotation = settings.chordNotation,
-            columnCountDefault = settings.columnCountDefault,
+            columnCountDefault = settings.fork.columnCountDefault,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(
         isPlus = account.localFirst,

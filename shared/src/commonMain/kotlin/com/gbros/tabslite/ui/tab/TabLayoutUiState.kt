@@ -1,9 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
-import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.ForkPreference
 
 data class TabLayoutUiState(
-    val columnCount: Int = Preference.DEFAULT_COLUMN_COUNT,
+    val columnCount: Int = ForkPreference.DEFAULT_COLUMN_COUNT,
     val detailsHidden: Boolean = false,
     val headerDiagramsShown: Boolean = false,
     val blankLinesHidden: Boolean = false,

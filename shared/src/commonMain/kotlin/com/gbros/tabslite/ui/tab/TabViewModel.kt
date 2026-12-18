@@ -21,12 +21,19 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.ForkSettings
 import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlayHistory
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.setChordHints
+import com.gbros.tabslite.data.setExpandSectionReferences
+import com.gbros.tabslite.data.setHeaderDiagrams
+import com.gbros.tabslite.data.setHideBlankLines
+import com.gbros.tabslite.data.setHideTabDetails
+import com.gbros.tabslite.data.setTabViewMode
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
@@ -568,9 +575,9 @@ data class TabUiState(
      * The signed in account's email address, which the feedback form starts with, or null
      */
     val accountEmail: String? = null,
-    val sectionReferencesExpanded: Boolean = Settings().expandSectionReferences,
-    val chordHintsShown: Boolean = Settings().chordHints,
-    val tabViewMode: TabViewMode = Settings().tabViewMode,
+    val sectionReferencesExpanded: Boolean = ForkSettings().expandSectionReferences,
+    val chordHintsShown: Boolean = ForkSettings().chordHints,
+    val tabViewMode: TabViewMode = ForkSettings().tabViewMode,
     val layout: TabLayoutUiState = TabLayoutUiState(),
 ) {
     /**
@@ -870,10 +877,10 @@ class TabViewModel(
                 useFlats = settings.useFlats,
                 simplify = if (phone != null) phone.profile else settings.chordProfile(isPlus),
                 notation = settings.chordNotation,
-                expandReferences = settings.expandSectionReferences,
-                chordHints = settings.chordHints,
-                viewMode = settings.tabViewMode,
-                hideBlankLines = settings.hideBlankLines,
+                expandReferences = settings.fork.expandSectionReferences,
+                chordHints = settings.fork.chordHints,
+                viewMode = settings.fork.tabViewMode,
+                hideBlankLines = settings.fork.hideBlankLines,
             )
         }.distinctUntilChanged(),
     ) { source, localTranspose, style ->
@@ -1130,9 +1137,9 @@ class TabViewModel(
             signedInUid = uid,
             email = user?.email,
             playlists = allPlaylists,
-            sectionReferencesExpanded = settings.expandSectionReferences,
-            chordHintsShown = settings.chordHints,
-            tabViewMode = settings.tabViewMode,
+            sectionReferencesExpanded = settings.fork.expandSectionReferences,
+            chordHintsShown = settings.fork.chordHints,
+            tabViewMode = settings.fork.tabViewMode,
         )
     }.distinctUntilChanged()
 
@@ -1241,10 +1248,10 @@ class TabViewModel(
 
     private val layoutPart = combine(settings.settings, storedLayout) { settings, local ->
         TabLayoutUiState(
-            columnCount = local?.takeIf { it.columnCountSet }?.columnCount?.coerceAtLeast(1) ?: settings.columnCountDefault,
-            detailsHidden = settings.hideTabDetails,
-            headerDiagramsShown = settings.headerDiagrams,
-            blankLinesHidden = settings.hideBlankLines,
+            columnCount = local?.takeIf { it.columnCountSet }?.columnCount?.coerceAtLeast(1) ?: settings.fork.columnCountDefault,
+            detailsHidden = settings.fork.hideTabDetails,
+            headerDiagramsShown = settings.fork.headerDiagrams,
+            blankLinesHidden = settings.fork.hideBlankLines,
             tempo = local?.tempo.orEmpty(),
             rhythm = local?.rhythm.orEmpty(),
         )

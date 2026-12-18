@@ -1,0 +1,14 @@
+package com.gbros.tabslite.data
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ForkSettingsTest {
+    @Test
+    fun legacyColumnDefaultsAreReadAlongsideNumericCounts() {
+        for ((value, count) in listOf("true" to 2, "false" to 1, "4" to 4, "0" to 1, "other" to 1)) {
+            assertEquals(count, Settings.fromPreferences(mapOf("TWO_COLUMN_VIEW_DEFAULT" to value)).fork.columnCountDefault)
+        }
+        assertEquals(1, Settings.fromPreferences(emptyMap()).fork.columnCountDefault)
+    }
+}
