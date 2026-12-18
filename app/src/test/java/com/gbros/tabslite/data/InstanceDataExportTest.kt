@@ -114,7 +114,7 @@ class InstanceDataExportTest {
     }
 
     private fun playHistory(tabId: String, playedAt: Long) {
-        database.openHelper.writableDatabase.execSQL("INSERT INTO play_history (tab_id, played_at) VALUES (?, ?)", arrayOf(tabId, playedAt))
+        database.openHelper.writableDatabase.execSQL("INSERT INTO play_history (tab_id, played_at) VALUES (?, ?)", arrayOf<Any>(tabId, playedAt))
     }
 
     @Test

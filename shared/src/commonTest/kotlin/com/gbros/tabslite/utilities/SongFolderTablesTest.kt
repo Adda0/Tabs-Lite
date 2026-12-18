@@ -1,6 +1,6 @@
 package com.gbros.tabslite.utilities
 
-import com.gbros.tabslite.data.chord.Chord
+import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.tab.RhythmRow
 import com.gbros.tabslite.data.tab.parseRhythmRows
 import kotlin.test.assertEquals
@@ -156,7 +156,7 @@ class SongFolderTablesTest {
 
     @Test
     fun chordNamesAreLookedUpLikeChordsInSongs() {
-        assertEquals(Chord.lookupName("Bm"), Chord.lookupName("Hm"))
-        assertEquals(Chord.lookupName("B7"), Chord.lookupName("H7"))
+        assertEquals(ChordLookup.lookupName("Bm"), ChordLookup.lookupName("Hm"))
+        assertEquals(ChordLookup.lookupName("B7"), ChordLookup.lookupName("H7"))
     }
 }

@@ -61,12 +61,15 @@ class FossEditionTest {
     fun proInstrumentsAndTuningsAreAvailableInTheChordSheet() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
 
-        val chords = newTabScreen(tab.tabId).state.shown().chords
+        val screen = newTabScreen(tab.tabId)
+        val chords = screen.state.shown().chords
 
-        assertEquals(listOf(Instrument.Guitar, Instrument.Bass, Instrument.Ukulele, Instrument.Banjo), chords.instrumentOptions.take(4))
-        assertTrue(Instrument.SevenStringGuitar in chords.instrumentOptions)
+        assertEquals(Instrument.entries, chords.instrumentOptions)
         assertEquals(ChordTuning.forInstrument(Instrument.Guitar), chords.tuningOptions)
         assertTrue(chords.simplify.showCustomize)
+
+        screen.chooseInstrument(Instrument.SevenStringGuitar)
+        assertEquals(Instrument.SevenStringGuitar, screen.state.shown().chords.instrument)
     }
 
     @Test
@@ -159,14 +162,19 @@ class FossEditionTest {
         val newVersion = newCreateTab(original.songId, startingTabId = id)
         assertEquals("{ch:C}Changed verse", newVersion.state.shown().content)
         newVersion.typeContent("{ch:D}Another version")
+        newVersion.difficultyUpdated(TabDifficulty.intermediate)
         newVersion.submitTab()
-        val versionId = requireNotNull(newVersion.state.shown().createdTabId)
+        val submitted = newVersion.state.shown()
+        assertEquals(LoadingState.Success, submitted.submissionStatus)
+        val versionId = requireNotNull(submitted.createdTabId)
         assertTrue(id != versionId)
-        assertEquals(original.songId, newTabScreen(versionId).state.shown().tab?.songId)
+        val version = requireNotNull(newTabScreen(versionId).state.shown().tab)
+        assertEquals(original.songId, version.songId)
+        assertEquals(TabDifficulty.intermediate.name, version.difficulty)
 
         tab.deleteTab()
         assertTrue(tab.state.shown().isTabDeleted)
-        assertTrue(newHome().state.shown().favorites.songs.none { it.tabId == id })
+        assertTrue(newHome().state.shown().favorites.songs.none { it.tab.tabId == id })
         assertEquals("{ch:D}Another version", newTabScreen(versionId).state.shown().tab?.content)
     }
 

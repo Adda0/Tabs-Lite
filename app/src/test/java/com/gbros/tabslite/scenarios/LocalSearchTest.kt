@@ -102,7 +102,7 @@ class LocalSearchTest {
         newTabScreen(page.copy(version = 1).tabId).state.shown()
         val first = storedTabs(page.tabId)
         assertEquals(listOf(page.tabId, page.copy(version = 1).tabId), first.map { it.tabId }.sorted())
-        assertEquals(listOf("100", "120"), listOf(page.tabId, page.copy(version = 1).tabId).map { storedLocalData(it)?.tempo }.sorted())
+        assertEquals(listOf("100", "120"), listOf(page.tabId, page.copy(version = 1).tabId).map { checkNotNull(storedLocalData(it)).tempo }.sorted())
         storeDownloaded(first[0], TabLocalData(page.tabId, defaultTranspose = 2, tags = "keep", language = "cz"))
 
         val versions = newSongVersions(page.tabId).state.shown().versions
