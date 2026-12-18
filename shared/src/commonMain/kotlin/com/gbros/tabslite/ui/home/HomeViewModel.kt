@@ -397,10 +397,7 @@ class HomeViewModel(
     }
 
     fun toggleTagFilter(tagKey: String) {
-        viewModelScope.launch {
-            val selected = settings.current().tagFilter
-            settings.setTagFilter(if (tagKey in selected) selected - tagKey else selected + tagKey)
-        }
+        viewModelScope.launch { settings.toggleTagFilter(tagKey) }
     }
 
     fun saveTonightAsPlaylist(title: String) {

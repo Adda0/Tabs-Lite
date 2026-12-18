@@ -734,6 +734,17 @@ interface DataAccess {
     @Upsert
     suspend fun upsert(preference: Preference)
 
+    /** Keep rapid taps from overwriting one another's selection. */
+    @Transaction
+    suspend fun updateTagFilter(tagKey: String, toggle: Boolean) {
+        val selected = Settings.parseTagFilter(getPreferenceValue(Preference.TAG_FILTER))
+        if (!selected.add(tagKey)) {
+            if (!toggle) return
+            selected.remove(tagKey)
+        }
+        upsert(Preference(Preference.TAG_FILTER, selected.joinToString(",")))
+    }
+
     /** Saves [preferences] in one write, so nothing sees some of them changed and not others */
     @Upsert
     suspend fun upsertPreferences(preferences: List<Preference>)

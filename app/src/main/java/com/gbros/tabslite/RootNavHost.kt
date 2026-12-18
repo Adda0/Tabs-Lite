@@ -159,10 +159,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // on a wide window, the lists of songs show the tab picked beside them
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val navigateToTag: (String) -> Unit = { tag ->
-        scope.launch {
-            val selected = app.settings.current().tagFilter
-            if (tag !in selected) app.settings.setTagFilter(selected + tag)
-        }
+        scope.launch { app.settings.selectTagFilter(tag) }
         navController.popUpToHome()
         homePage.value = HomePage.LocalFiles
     }

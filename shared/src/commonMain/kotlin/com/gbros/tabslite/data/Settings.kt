@@ -154,7 +154,7 @@ data class Settings(
                 popularSort = values[Preference.POPULAR_SORT].toEnumOr(defaults.popularSort),
                 playlistSort = values[Preference.PLAYLIST_SORT].toEnumOr(defaults.playlistSort),
                 localFilesSort = values[Preference.LOCAL_FILES_SORT].toEnumOr(defaults.localFilesSort),
-                tagFilter = values[Preference.TAG_FILTER].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
+                tagFilter = parseTagFilter(values[Preference.TAG_FILTER]),
                 autoscrollSpeed = values[Preference.AUTOSCROLL_DELAY]?.toFloatOrNull() ?: defaults.autoscrollSpeed,
                 instrument = values[Preference.INSTRUMENT].toEnumOr(defaults.instrument),
                 useFlats = values[Preference.USE_FLATS]?.toBooleanStrictOrNull() ?: defaults.useFlats,
@@ -195,6 +195,9 @@ data class Settings(
         private fun parseColumnCount(value: String?): Int =
             value?.toIntOrNull()?.coerceAtLeast(Preference.DEFAULT_COLUMN_COUNT)
                 ?: if (value.equals("true", ignoreCase = true)) 2 else Preference.DEFAULT_COLUMN_COUNT
+
+        internal fun parseTagFilter(value: String?): MutableSet<String> =
+            value.orEmpty().split(',').filterTo(mutableSetOf()) { it.isNotEmpty() }
 
         /**
          * The known tunings in a JSON map of instrument name to tuning notes; unknown instruments
@@ -269,7 +272,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setPopularSort(sortBy: SortBy) = save(Preference.POPULAR_SORT, sortBy.name)
     suspend fun setPlaylistSort(sortBy: PlaylistsSortBy) = save(Preference.PLAYLIST_SORT, sortBy.name)
     suspend fun setLocalFilesSort(sortBy: SortBy) = save(Preference.LOCAL_FILES_SORT, sortBy.name)
-    suspend fun setTagFilter(tags: Set<String>) = save(Preference.TAG_FILTER, tags.joinToString(","))
+    suspend fun toggleTagFilter(tagKey: String) = dataAccess.updateTagFilter(tagKey, toggle = true)
+    suspend fun selectTagFilter(tagKey: String) = dataAccess.updateTagFilter(tagKey, toggle = false)
     suspend fun setAutoscrollSpeed(sliderPosition: Float) = save(Preference.AUTOSCROLL_DELAY, sliderPosition.toString())
     suspend fun setInstrument(instrument: Instrument) = save(Preference.INSTRUMENT, instrument.name)
     suspend fun setUseFlats(useFlats: Boolean) = save(Preference.USE_FLATS, useFlats.toString())
