@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gbros.tabslite.R
@@ -39,8 +40,9 @@ sealed interface SaveRequest {
  */
 @Composable
 fun SaveSongMenuHost(content: @Composable (save: (SaveRequest) -> Unit) -> Unit) {
-    val app = LocalContext.current.appContainer
     val context = LocalContext.current
+    val app = context.appContainer
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var request by remember { mutableStateOf<SaveRequest?>(null) }
     var pendingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -59,7 +61,7 @@ fun SaveSongMenuHost(content: @Composable (save: (SaveRequest) -> Unit) -> Unit)
                     is SaveRequest.Single -> {
                         val tab = app.tabs.load(selected.tabId)
                         app.localSongFiles.saveSong(folder, tab, source(tab))
-                        context.getString(R.string.saved_song_file)
+                        resources.getString(R.string.saved_song_file)
                     }
                     is SaveRequest.Many -> {
                         val tabs = mutableListOf<Tab>()
@@ -74,13 +76,13 @@ fun SaveSongMenuHost(content: @Composable (save: (SaveRequest) -> Unit) -> Unit)
                             }
                         }
                         val result = app.localSongFiles.saveSongs(folder, tabs, ::source)
-                        context.getString(R.string.saved_playlist_files, result.saved, result.skipped, result.failed + downloadsFailed)
+                        resources.getString(R.string.saved_playlist_files, result.saved, result.skipped, result.failed + downloadsFailed)
                     }
                 }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (_: Exception) {
-                context.getString(R.string.save_song_file_failed)
+                resources.getString(R.string.save_song_file_failed)
             } finally {
                 busy = false
                 request = null
