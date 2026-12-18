@@ -27,7 +27,7 @@ class SongDisplayTest {
         settle()
         val reopened = newTabScreen(song.tabId)
         val shown = reopened.state.shown()
-        assertEquals(TabViewMode.LyricsOnly, shown.tabViewMode)
+        assertEquals(TabViewMode.LyricsOnly, shown.fork.tabViewMode)
         assertTrue(shown.content.all { it.content.chords.isEmpty() })
 
         val pdf = reopened.export(TabFileFormat.Pdf)

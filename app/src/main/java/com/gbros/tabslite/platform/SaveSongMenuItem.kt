@@ -40,6 +40,12 @@ sealed interface SaveRequest {
  */
 @Composable
 fun SaveSongMenuHost(content: @Composable (save: (SaveRequest) -> Unit) -> Unit) {
+    content(rememberSaveSong())
+}
+
+/** [SaveSongMenuHost] without a content slot: the picker and dialogs, and the function that saves */
+@Composable
+fun rememberSaveSong(): (SaveRequest) -> Unit {
     val context = LocalContext.current
     val app = context.appContainer
     val resources = LocalResources.current
@@ -136,7 +142,7 @@ fun SaveSongMenuHost(content: @Composable (save: (SaveRequest) -> Unit) -> Unit)
             TextButton(onClick = { message = null }) { Text(stringResource(android.R.string.ok)) }
         })
     }
-    content(start)
+    return start
 }
 
 private fun source(tab: Tab): String = SongSources.pageUrl(tab.tabId)

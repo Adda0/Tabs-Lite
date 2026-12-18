@@ -33,6 +33,9 @@ Fork code goes into fork-owned files and reaches upstream files through as few l
   (`Settings.fork`, `ForkPreference`, `SettingsRepository` extensions).
 - **Data:** per-song data in `TabLocalData`, notes and ratings in `LocalTabPersonalData`, authored
   songs in `LocalSong`; DAO methods go into `LocalDataAccess` rather than upstream's `DataAccess`.
+- **Tab screen:** fork state is `TabUiState.fork` (`TabForkUiState`) and fork handlers are
+  `TabViewModel.fork` (`TabForkController`); `TabScreen` reaches fork UI through `TabForkActions`,
+  `TabForkContent.kt` and `TabColumns.kt`.
 - **Docs:** fork documentation goes here.
 
 When rebasing, keep the deterministic local song IDs, the file formats under `docs/formats/`, the

@@ -21,6 +21,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.formatFavoriteKeys
 import com.gbros.tabslite.data.tab.toChordSheet
+import com.gbros.tabslite.ui.tab.TabFileWriter
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.CHORDS_FILE_NAME
 import com.gbros.tabslite.utilities.RHYTHMS_FILE_NAME
@@ -53,7 +54,7 @@ private const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_G
 private val CHILD_COLUMNS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
 
 /** Android document-tree access for the local song library. No remote service reads these files. */
-class LocalSongFiles(private val resolver: ContentResolver, private val db: AppDatabase) {
+class LocalSongFiles(private val resolver: ContentResolver, private val db: AppDatabase) : TabFileWriter {
     private val dao = db.dataAccess()
     private val local = db.localDataAccess()
     private val documents = ContentResolverDocumentFiles(resolver)
@@ -243,7 +244,7 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
         return imported.size
     }
 
-    suspend fun writeFavorites(tabId: String, favorites: List<FavoriteKey>) = rewrite(tabId) { raw ->
+    override suspend fun writeFavorites(tabId: String, favorites: List<FavoriteKey>) = rewrite(tabId) { raw ->
         val key = parseLocalSongFile(raw)?.key.orEmpty()
         val flats = dao.getPreferenceValue(Preference.USE_FLATS).toBoolean()
         val header = favorites.takeIf { it.isNotEmpty() }?.let { entries ->
@@ -253,9 +254,9 @@ class LocalSongFiles(private val resolver: ContentResolver, private val db: AppD
         withFavoriteHeader(raw, header)
     }
 
-    suspend fun writeAutoscroll(tabId: String, value: Float) = rewrite(tabId) { withAutoscrollHeader(it, value) }
+    override suspend fun writeAutoscroll(tabId: String, value: Float) = rewrite(tabId) { withAutoscrollHeader(it, value) }
 
-    suspend fun writeTags(tabId: String, tags: List<String>) = rewrite(tabId) { withTagsHeader(it, tags) }
+    override suspend fun writeTags(tabId: String, tags: List<String>) = rewrite(tabId) { withTagsHeader(it, tags) }
 
     private suspend fun rewrite(tabId: String, change: suspend (String) -> String) = withContext(Dispatchers.IO) {
         lock.withLock {

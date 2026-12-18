@@ -13,6 +13,7 @@ import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
+import com.gbros.tabslite.ui.tab.canShareTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -44,6 +44,7 @@ import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
 import com.gbros.tabslite.ui.home.HomePage
+import com.gbros.tabslite.ui.tab.LocalNavigateToTag
 import com.gbros.tabslite.ui.home.HomeRoute
 import com.gbros.tabslite.ui.home.homeScreen
 import com.gbros.tabslite.ui.home.popUpToHome
@@ -171,7 +172,6 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
             onNavigateToAccount = navigateToAccount,
-            onNavigateToTag = navigateToTag,
         )
     }
 
@@ -190,7 +190,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // not over the keyboard
     val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
     Column(modifier = Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalRequestedHomePage provides homePage.value) {
+    CompositionLocalProvider(LocalRequestedHomePage provides homePage.value, LocalNavigateToTag provides navigateToTag) {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
@@ -248,8 +248,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
-            onNavigateToAccount = navigateToAccount,
-            onNavigateToTag = navigateToTag,
+            onNavigateToAccount = navigateToAccount
         )
 
         playlistScreen(

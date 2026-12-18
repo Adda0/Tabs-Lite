@@ -4,7 +4,9 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.ui.tab.TabForkUiState
 import com.gbros.tabslite.ui.tab.TabUiState
+import com.gbros.tabslite.ui.tab.canShareTab
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +27,7 @@ class EditionUiStateTest {
         val local = TabUiState(
             tab = privateTab.copy(tabAccessType = Tab.LOCAL_AUTHOR_ACCESS_TYPE),
             accountsAvailable = false,
-            localFirst = true,
+            fork = TabForkUiState(localFirst = true),
         )
         assertFalse(local.sharesPrivateTab)
         assertFalse(local.canShareTab)
@@ -36,7 +38,7 @@ class EditionUiStateTest {
     fun localVersionsUseTheEditorButSuggestionsStillOpenTheWebsite() {
         val tab = Tab(tabId = "t 1", songId = "s/1")
         assertNull(TabUiState(tab = tab, accountsAvailable = true).newVersionOnWebUrl)
-        val local = TabUiState(tab = tab, accountsAvailable = false, localFirst = true)
+        val local = TabUiState(tab = tab, accountsAvailable = false, fork = TabForkUiState(localFirst = true))
         assertNull(local.newVersionOnWebUrl)
         assertEquals("https://tabslite.com/create/tab?song=s%2F1&fix=t%201", local.suggestFixOnWebUrl)
     }

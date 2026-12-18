@@ -21,20 +21,16 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.ForkSettings
-import com.gbros.tabslite.data.LocalDataAccess
 import com.gbros.tabslite.data.PageTurnerMode
-import com.gbros.tabslite.data.PlayHistory
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
-import com.gbros.tabslite.data.setChordHints
-import com.gbros.tabslite.data.setExpandSectionReferences
-import com.gbros.tabslite.data.setHeaderDiagrams
-import com.gbros.tabslite.data.setHideBlankLines
-import com.gbros.tabslite.data.setHideTabDetails
-import com.gbros.tabslite.data.setTabViewMode
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.LocalDataAccess
+import com.gbros.tabslite.data.chord.WrittenChord
+import com.gbros.tabslite.data.tab.TabLocalData
+import com.gbros.tabslite.data.tab.sortedAsVersions
+import kotlin.time.Clock
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordLookup
@@ -47,29 +43,16 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
-import com.gbros.tabslite.data.chord.WrittenChord
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.tab.CapoSuggestion
-import com.gbros.tabslite.data.tab.FavoriteKey
-import com.gbros.tabslite.data.tab.MAX_CAPO
-import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.TabViewMode
-import com.gbros.tabslite.data.tab.sortedAsVersions
-import com.gbros.tabslite.data.tab.displayedContent
 import com.gbros.tabslite.data.tab.tabType
-import com.gbros.tabslite.data.tab.countChords
-import com.gbros.tabslite.data.tab.favoriteKeys
-import com.gbros.tabslite.data.tab.formatFavoriteKeys
-import com.gbros.tabslite.data.tab.keyOrFirstChord
-import com.gbros.tabslite.data.tab.suggestCapos
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -85,7 +68,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -115,7 +97,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlin.time.Clock
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -123,7 +104,6 @@ import kotlin.time.TimeSource
 // font size constraints, measured in sp
 const val MIN_FONT_SIZE_SP = 6f
 const val MAX_FONT_SIZE_SP = 42f
-private const val TEXT_SIZE_STEP_SP = 2f
 
 /**
  * Tabs with fewer chords than this aren't worth following along with
@@ -200,7 +180,6 @@ data class AutoscrollUiState(
      * Lite Pro setting, so always false without Pro.
      */
     val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
-    val resetCount: Int = 0,
 ) {
     /**
      * Whether the status and navigation bars should be hidden now
@@ -464,7 +443,6 @@ data class TabUiState(
      */
     val chordNames: List<String> = emptyList(),
     val transpose: Int = 0,
-    val playingKey: TabPlayingKeyUiState = TabPlayingKeyUiState(),
     val isFavorite: Boolean = false,
 
     /**
@@ -512,10 +490,12 @@ data class TabUiState(
     val canEditOwn: Boolean = false,
 
     /**
-     * Whether this edition can share through an account, submit tabs for review and send feedback.
+     * Whether this edition has accounts. Without them the screen hides the rating row, notes,
+     * importing a file, sharing a private tab with people and editing the user's own tab; Edit tab
+     * opens the website ([newVersionOnWebUrl], [suggestFixOnWebUrl]) instead of the create screen,
+     * and problems are reported by email. The getters below say what to show.
      */
     val accountsAvailable: Boolean = true,
-    val localFirst: Boolean = false,
 
     /**
      * The tab is being submitted for review, or its review cancelled
@@ -526,8 +506,6 @@ data class TabUiState(
      * The user deleted this (their own private) tab, so the screen closes
      */
     val isTabDeleted: Boolean = false,
-    val tags: List<String> = emptyList(),
-    val allTags: List<String> = emptyList(),
 
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
@@ -575,10 +553,7 @@ data class TabUiState(
      * The signed in account's email address, which the feedback form starts with, or null
      */
     val accountEmail: String? = null,
-    val sectionReferencesExpanded: Boolean = ForkSettings().expandSectionReferences,
-    val chordHintsShown: Boolean = ForkSettings().chordHints,
-    val tabViewMode: TabViewMode = ForkSettings().tabViewMode,
-    val layout: TabLayoutUiState = TabLayoutUiState(),
+    val fork: TabForkUiState = TabForkUiState(),
 ) {
     /**
      * Whether the screen should be listening to the microphone: chord following is on and playing
@@ -586,22 +561,21 @@ data class TabUiState(
     val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
 
     /**
-     * Whether the user's personal rating is shown below the tab.
+     * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
+     * accounts, where nothing is rated
      */
-    val showRating: Boolean get() = if (localFirst) tab != null else accountsAvailable && tab.isRated
+    val showRating: Boolean get() = if (fork.localFirst) tab != null else accountsAvailable && tab.isRated
 
     /**
-     * Whether the menu offers a note (or signing in to write one).
+     * Whether the menu offers a note (or signing in to write one); there are none without accounts
      */
-    val showNote: Boolean get() = accountsAvailable || localFirst
+    val showNote: Boolean get() = accountsAvailable || fork.localFirst
 
     /**
-     * Whether importing a file in the editor is offered.
+     * Whether importing a file as a fix or a new version is offered; it needs the create screen,
+     * which an edition without accounts doesn't have
      */
-    val showImport: Boolean get() = accountsAvailable || localFirst
-
-    val canShareTab: Boolean
-        get() = tab?.let { !it.isDeviceOnly && (!it.isPrivate || accountsAvailable) } == true
+    val showImport: Boolean get() = accountsAvailable || fork.localFirst
 
     /**
      * Whether the share button opens the private tab's share dialog (inviting people) rather than
@@ -613,7 +587,7 @@ data class TabUiState(
      * Where Edit tab's "Add a new version" goes without accounts (the website), or null for the
      * app's own create screen
      */
-    val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable && !localFirst }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
+    val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable && !fork.localFirst }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
 
     /**
      * Where Edit tab's "Suggest a fix" goes without accounts (the website), or null for the app's
@@ -675,7 +649,8 @@ class TabViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     private val localData: LocalDataAccess,
     private val tempoLineHeightPx: (fontSp: Float) -> Float = { it * 2.4f },
-    private val writeLocalTags: suspend (String, List<String>) -> Unit = { _, _ -> },
+    /** Where the user's changes to a tab imported from a song file are written back to it */
+    private val localFiles: TabFileWriter? = null,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
@@ -687,10 +662,14 @@ class TabViewModel(
     private data class ScreenState(
         val loadingState: LoadingState = LoadingState.Loading,
 
-        /** The user's changes, shown immediately while the writes catch up. */
+        /**
+         * The transposition the user set on this screen, or null if they haven't. It's shown
+         * instead of the saved one, which is written asynchronously (so quick taps would build on a
+         * stale value), can't be saved when the tab is neither in Favorites nor opened from a
+         * playlist, and is deleted when the tab leaves Favorites.
+         */
         val localTranspose: Int? = null,
         val localCapo: Int? = null,
-        val localFavoriteKeys: List<FavoriteKey>? = null,
 
         /**
          * Whether the tab is in Favorites, set when the user toggles it until the stored value
@@ -705,7 +684,6 @@ class TabViewModel(
         val favoriteWriteInFlight: Boolean = false,
         val fontSizeSp: Float,
         val autoscroll: AutoscrollUiState = AutoscrollUiState(),
-        val autoscrollAdjusted: Boolean = false,
 
         /**
          * The chord shown in the chord sheet, or null if it's closed
@@ -760,13 +738,18 @@ class TabViewModel(
     /**
      * The stored tab, with the transposition saved for it and the playlist entry it was opened from
      */
-    private data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?, val local: TabLocalData? = null)
+    internal data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?, val local: TabLocalData? = null)
 
-    private fun Source?.playingTranspose(): Int? =
-        if (account.localFirst && this?.entry?.playlistId == Playlist.TOP_TABS_PLAYLIST_ID) {
-            // Popular is rebuilt on refresh, including its playlist entries.
-            this?.local?.defaultTranspose ?: this?.savedTranspose
-        } else this?.savedTranspose ?: this?.local?.defaultTranspose
+    /** [stored] with its tab's local data, and the transposition it's played in as [Source.savedTranspose] */
+    private fun withLocalData(stored: Source): Flow<Source> {
+        val id = stored.tab?.tabId ?: tabId ?: return flowOf(stored)
+        // Popular is rebuilt on refresh, including its playlist entries.
+        val popular = account.localFirst && stored.entry?.playlistId == Playlist.TOP_TABS_PLAYLIST_ID
+        return localData.observeTabLocalData(id).map { local ->
+            val transpose = if (popular) local?.defaultTranspose ?: stored.savedTranspose else stored.savedTranspose ?: local?.defaultTranspose
+            stored.copy(savedTranspose = transpose, local = local)
+        }
+    }
 
     /**
      * On a TV, the tab as the phone sent it, when the TV can't load it (a private tab, say). Only
@@ -810,13 +793,7 @@ class TabViewModel(
         }
     }
 
-    private val source: StateFlow<Source?> = combine(
-        storedSource.flatMapLatest { stored ->
-            val id = stored.tab?.tabId ?: tabId
-            if (id == null) flowOf(stored) else localData.observeTabLocalData(id).map { stored.copy(local = it) }
-        },
-        copyFromPhone,
-    ) { stored, copy ->
+    private val source: StateFlow<Source?> = combine(storedSource.flatMapLatest(::withLocalData), copyFromPhone) { stored, copy ->
         if (copy != null && stored.tab?.content.isNullOrEmpty()) Source(copy, null, null) else stored
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -834,37 +811,95 @@ class TabViewModel(
         .flatMapLatest { id -> if (id == null) flowOf(false) else playlists.observeIsFavorite(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private fun currentTranspose(): Int = shownTranspose(screen.value.localTranspose, source.value.playingTranspose())
-
-    private fun currentCapo(): Int = screen.value.localCapo ?: source.value?.let { it.local?.currentCapo ?: it.tab?.capo } ?: 0
+    private fun currentTranspose(): Int = shownTranspose(screen.value.localTranspose, source.value?.savedTranspose)
 
     /**
      * Makes the transposition writes run one at a time, so the last one saves the latest value
      */
     private val transposeWrites = Mutex()
-    private val favoriteKeyWrites = Mutex()
-    private val autoscrollWrites = Mutex()
+
+    //#region fork: the capo it's played with, and the fork's own features ([fork])
+
+    private fun currentCapo(): Int = screen.value.localCapo ?: source.value?.let { it.local?.currentCapo ?: it.tab?.capo } ?: 0
+
+    /** Set the transposition, the capo or both, saving them like [transpose] does */
+    private fun changePlayingKey(transpose: Int? = null, capo: Int? = null, save: Boolean = openedFrom != UsageMetrics.TabSource.REMOTE) {
+        val source = source.value ?: return
+        val tab = source.tab ?: return
+        val steps = transpose?.rem(12)
+        if (steps != null && steps != currentTranspose()) userTransposed = true
+        screen.update { it.copy(localTranspose = steps ?: it.localTranspose, localCapo = capo ?: it.localCapo) }
+        if (!save) return
+        playlists.edit {
+            transposeWrites.withLock {
+                if (account.localFirst) {
+                    // Set both halves of a capo + shape change in the same transaction.
+                    localData.setPlayingKey(tab.tabId, steps, capo, updatePlaylistEntries = true)
+                } else {
+                    if (steps != null) saveTranspose(source.entry?.entryId, tab.tabId, steps)
+                    if (capo != null) localData.setPlayingKey(tab.tabId, null, capo, updatePlaylistEntries = false)
+                }
+            }
+        }
+    }
+
     private val fontSizeWrites = Mutex()
 
+    /** The fork's own features of this screen, shown as [TabUiState.fork] */
+    val fork = TabForkController(
+        scope = viewModelScope,
+        ioDispatcher = ioDispatcher,
+        localFirst = account.localFirst,
+        settings = settings,
+        playlists = playlists,
+        localData = localData,
+        files = localFiles,
+        clock = clock,
+        tempoLineHeightPx = tempoLineHeightPx,
+        source = source,
+        keyEdits = screen.map { it.localTranspose to it.localCapo },
+        host = object : TabForkHost {
+            override fun transpose() = currentTranspose()
+            override fun capo() = currentCapo()
+            override fun changePlayingKey(transpose: Int?, capo: Int?) = this@TabViewModel.changePlayingKey(transpose, capo)
+            override fun showSaveFailed(ex: Exception) = screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
+            override suspend fun resolveTabId() = this@TabViewModel.resolveTabId()
+        },
+    )
+
+    fun onTextSizeStep(increase: Boolean) {
+        val current = screen.value.fontSizeSp
+        val delta = if (increase) TEXT_SIZE_STEP_SP else -TEXT_SIZE_STEP_SP
+        val next = (current + delta).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
+        if (next == current) return
+        userAdjustedZoom = true
+        screen.update { it.copy(fontSizeSp = next) }
+        onZoomFinished()
+    }
+
+    /** Pause autoscroll and go back to the top of the tab */
+    fun onAutoscrollResetClick() {
+        stopListening()
+        followIndex = 0
+        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+        fork.onAutoscrollReset()
+    }
+
+    //#endregion
+
     /**
-     * The displayed tab, ready for rendering or export
+     * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
+     * and simplifying chords
      */
     private data class TransposedContent(val text: String, val content: TabContent, val notation: ChordNotation)
 
     private data class ContentOptions(
         val content: String,
         val transpose: Int,
-        val style: ContentStyle,
-    )
-
-    private data class ContentStyle(
         val useFlats: Boolean,
         val simplify: ChordProfile?,
         val notation: ChordNotation,
-        val expandReferences: Boolean,
-        val chordHints: Boolean,
-        val viewMode: TabViewMode,
-        val hideBlankLines: Boolean,
+        val display: TabDisplayOptions,
     )
 
     private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
@@ -872,28 +907,19 @@ class TabViewModel(
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.localTranspose }.distinctUntilChanged(),
+        settings.observe { it.useFlats },
         combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
-            ContentStyle(
-                useFlats = settings.useFlats,
-                simplify = if (phone != null) phone.profile else settings.chordProfile(isPlus),
-                notation = settings.chordNotation,
-                expandReferences = settings.fork.expandSectionReferences,
-                chordHints = settings.fork.chordHints,
-                viewMode = settings.fork.tabViewMode,
-                hideBlankLines = settings.fork.hideBlankLines,
-            )
+            if (phone != null) phone.profile else settings.chordProfile(isPlus)
         }.distinctUntilChanged(),
-    ) { source, localTranspose, style ->
-        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source.playingTranspose()), style)
-    }.distinctUntilChanged().mapLatest { (content, transpose, style) ->
+        settings.observe { it.chordNotation to TabDisplayOptions(it.fork) },
+    ) { source, localTranspose, useFlats, simplify, (notation, display) ->
+        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation, display)
+    }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation, display) ->
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
-        val displayed = displayedContent(content, expandReferences = style.expandReferences, chordHints = style.chordHints)
-        val transposedText = TabContent.transpose(displayed, transpose, style.useFlats)
-        val simplified = style.simplify?.let { TabContent.simplify(transposedText, it) } ?: transposedText
-        val shown = style.viewMode.apply(simplified)
-        val text = if (style.hideBlankLines) shown.lineSequence().filterNot { it.isBlank() }.joinToString("\n") else shown
-        TransposedContent(text, TabContent(text, style.notation), style.notation)
+        val transposedText = TabContent.transpose(display.prepare(content), transpose, useFlats)
+        val text = display.finish(if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify))
+        TransposedContent(text, TabContent(text, notation), notation)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
@@ -937,7 +963,7 @@ class TabViewModel(
         tuning,
     ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
         if (tuning == null) {
-            flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(WrittenChord.englishName(it))?.firstOrNull() }))
+            flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() }))
         } else {
             downloadChords(chords, tuning)
             tabs.observeFirstChordVariations(chords, tuning).map { PinnedChords(variations = it) }
@@ -950,11 +976,7 @@ class TabViewModel(
     ) { chord, tuning -> chord to tuning }.flatMapLatest { (chord, tuning) ->
         when {
             chord == null -> flowOf(null)
-            tuning == null -> flowOf(ChordDetailsUiState(
-                chord,
-                pianoVoicings = PianoChord.voicings(WrittenChord.englishName(chord)).orEmpty(),
-                loadingState = LoadingState.Success,
-            ))
+            tuning == null -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
             else -> fretted(chord, tuning)
         }
     }.flowOn(ioDispatcher)
@@ -1069,9 +1091,7 @@ class TabViewModel(
             if (key == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions ->
-                    versions.filter { it.type == key.type }.sortedAsVersions()
-                }
+                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.type == key.type }.sortedAsVersions() }
             }
         }
 
@@ -1080,19 +1100,7 @@ class TabViewModel(
      */
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
-    private val localMetadata: Flow<com.gbros.tabslite.data.tab.TabLocalData?> = source.map { it?.tab?.tabId }.distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) flowOf(null) else localData.observeTabLocalData(id) }
-
-    private data class LibraryPart(val playlist: TabPlaylistUiState?, val tags: List<String>, val allTags: List<String>)
-
-    private val libraryPart = combine(
-        playlist,
-        localMetadata.map { com.gbros.tabslite.utilities.parseTags(it?.tags.orEmpty()) },
-        localData.observeAllTagLists().map { com.gbros.tabslite.utilities.allTags(it) },
-        ::LibraryPart,
-    )
-
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, libraryPart) { source, transposed, isFavorite, versions, library ->
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
         val content = transposed?.content
         TabPart(
             TabUiState(
@@ -1103,11 +1111,9 @@ class TabViewModel(
                 chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
                 songVersions = versions,
-                playlist = library.playlist,
-                tags = library.tags,
-                allTags = library.allTags,
+                playlist = playlist,
             ),
-            source.playingTranspose(),
+            source?.savedTranspose,
         )
     }
 
@@ -1122,24 +1128,18 @@ class TabViewModel(
         val signedInUid: String?,
         val email: String?,
         val playlists: List<Playlist>,
-        val sectionReferencesExpanded: Boolean,
-        val chordHintsShown: Boolean,
-        val tabViewMode: TabViewMode,
     )
 
     private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
-            // the button opacity and hiding the navigation bar are Tabs Lite Pro settings
+            // the button opacity, hiding the system bars and the page turner are Tabs Lite Pro settings
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
             playlists = allPlaylists,
-            sectionReferencesExpanded = settings.fork.expandSectionReferences,
-            chordHintsShown = settings.fork.chordHints,
-            tabViewMode = settings.fork.tabViewMode,
         )
     }.distinctUntilChanged()
 
@@ -1202,16 +1202,12 @@ class TabViewModel(
             canEditNote = signedIn,
             accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
-            localFirst = account.localFirst,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
-            sectionReferencesExpanded = user.sectionReferencesExpanded,
-            chordHintsShown = user.chordHintsShown,
-            tabViewMode = user.tabViewMode,
             pageTurnerMode = user.pageTurnerMode,
             autoscroll = screen.autoscroll.copy(
                 mode = follow.mode,
@@ -1227,7 +1223,7 @@ class TabViewModel(
             currentChord = followState?.let { follow.sequence.events.getOrNull(it.eventIndex) },
             userMessage = screen.userMessage,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, localFirst = account.localFirst))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
     /** Why the TV doesn't show this tab, once waiting for it has been given up */
     private val castProblem = MutableStateFlow<Message?>(null)
@@ -1244,51 +1240,13 @@ class TabViewModel(
         }
     }
 
-    private val storedLayout = source.map { it?.local }.distinctUntilChanged()
-
-    private val layoutPart = combine(settings.settings, storedLayout) { settings, local ->
-        TabLayoutUiState(
-            columnCount = local?.takeIf { it.columnCountSet }?.columnCount?.coerceAtLeast(1) ?: settings.fork.columnCountDefault,
-            detailsHidden = settings.fork.hideTabDetails,
-            headerDiagramsShown = settings.fork.headerDiagrams,
-            blankLinesHidden = settings.fork.hideBlankLines,
-            tempo = local?.tempo.orEmpty(),
-            rhythm = local?.rhythm.orEmpty(),
-        )
-    }.distinctUntilChanged()
-
-    private val keyInfo = source.map { current ->
-        val tab = current?.tab
-        tab?.tonalityName.orEmpty() to tab?.content.orEmpty()
-    }.distinctUntilChanged().map { (key, content) ->
-        keyOrFirstChord(key, content) to countChords(content)
-    }.flowOn(ioDispatcher)
-
-    private val playingKeyPart = combine(
-        source,
-        screen.map { Triple(it.localTranspose, it.localCapo, it.localFavoriteKeys) }.distinctUntilChanged(),
-        keyInfo,
-    ) { source, (transpose, capo, favorites), (writtenKey, chordCounts) ->
-        val writtenCapo = source?.tab?.capo ?: 0
-        val playingCapo = capo ?: source?.local?.currentCapo ?: writtenCapo
-        TabPlayingKeyUiState(
-            writtenKey = writtenKey,
-            writtenCapo = writtenCapo,
-            capo = playingCapo,
-            favoriteKeys = favorites ?: source?.local.favoriteKeys(writtenCapo),
-            originalTranspose = source?.local?.originalTranspose ?: 0,
-            suggestions = suggestCapos(chordCounts, shownTranspose(transpose, source.playingTranspose()) + playingCapo),
-        )
-    }.distinctUntilChanged()
-
-    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, layoutPart, playingKeyPart) { base, remote, copy, layout, playingKey ->
+    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone) { base, remote, copy ->
         base.copy(
             isCopyFromPhone = copy != null && base.tab == copy,
             cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
-            layout = layout,
-            playingKey = playingKey,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, localFirst = account.localFirst))
+    }.combine(fork.state) { tabState, forkState -> tabState.copy(fork = forkState) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable, fork = TabForkUiState(localFirst = account.localFirst)))
 
     //#endregion
 
@@ -1514,16 +1472,15 @@ class TabViewModel(
 
     /**
      * Write the tab to [exportFile] (a document the platform's file picker returned, see
-     * [DocumentFiles]) in [format], with the current view mode, transposition and simplified chords
+     * [DocumentFiles]) in [format], as it's shown (transposed, with chords simplified)
      */
     fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
         val artistName = tab?.artistName.orEmpty()
         val capo = currentCapo()
-        val displayed = transposed.value
-        val content = displayed?.text.orEmpty()
-        val notation = displayed?.notation ?: ChordNotation.English
+        val content = transposed.value?.text.orEmpty()
+        val notation = transposed.value?.notation ?: ChordNotation.English
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
@@ -1577,88 +1534,32 @@ class TabViewModel(
         screen.update { it.copy(userMessage = null) }
     }
 
+    /**
+     * Transpose the tab by [halfSteps], saving the new transposition with the playlist entry it was
+     * opened from, or with the tab in Favorites
+     *
+     * @param save Whether to save it. A TV doesn't for a tab a phone opened: it doesn't know the
+     * playlist entry, so it would change the tab's key in Favorites instead. The phone saves it.
+     */
     private fun transpose(halfSteps: Int, save: Boolean = openedFrom != UsageMetrics.TabSource.REMOTE) {
-        changePlayingKey(transpose = (currentTranspose() + halfSteps) % 12, save = save)
-    }
-
-    private fun changePlayingKey(transpose: Int? = null, capo: Int? = null, save: Boolean = openedFrom != UsageMetrics.TabSource.REMOTE) {
-        val source = source.value ?: return
-        val tab = source.tab ?: return
-        val steps = transpose?.rem(12)
-        if (steps != null && steps != currentTranspose()) userTransposed = true
-        screen.update { it.copy(localTranspose = steps ?: it.localTranspose, localCapo = capo ?: it.localCapo) }
-        if (!save) return
-        playlists.edit {
-            transposeWrites.withLock {
-                if (account.localFirst) {
-                    // Set both halves of a capo + shape change in the same transaction.
-                    localData.setPlayingKey(tab.tabId, steps, capo, updatePlaylistEntries = true)
-                } else {
-                    if (steps != null) saveTranspose(source.entry?.entryId, tab.tabId, steps)
-                    if (capo != null) localData.setPlayingKey(tab.tabId, null, capo, updatePlaylistEntries = false)
-                }
-            }
+        val tab = source.value?.tab
+        if (tab == null) {
+            AppLog.e(TAG, "Transpose button clicked while tab was null.")
+            return
         }
+        changePlayingKey(transpose = (currentTranspose() + halfSteps) % 12, save = save)
     }
 
     fun onTransposeResetClick() {
         source.value?.tab?.let { changePlayingKey(0, it.capo) }
     }
 
-    fun onTransposeUpClick() = transpose(1)
-
-    fun onTransposeDownClick() = transpose(-1)
-
-    fun onCapoStep(up: Boolean, keepKey: Boolean) {
-        val current = currentCapo()
-        if ((up && current >= MAX_CAPO) || (!up && current <= 0)) return
-        val step = if (up) 1 else -1
-        changePlayingKey(transpose = if (keepKey) currentTranspose() - step else null, capo = current + step)
+    fun onTransposeUpClick() {
+        transpose(1)
     }
 
-    fun onTransposeToOriginalClick() {
-        val source = source.value ?: return
-        source.tab?.let { changePlayingKey(source.local?.originalTranspose ?: 0, it.capo) }
-    }
-
-    fun onCapoSuggestionClick(suggestion: CapoSuggestion) = changePlayingKey(suggestion.transpose, suggestion.capo)
-
-    fun onSelectFavoriteKey(favorite: FavoriteKey, onSaved: (suspend (String, List<FavoriteKey>) -> Unit)? = null) {
-        if (!favorite.sameAs(currentTranspose(), currentCapo())) {
-            changePlayingKey(favorite.transpose, favorite.capo)
-        } else {
-            val favorites = currentFavoriteKeys()
-            val current = favorites.firstOrNull { it.sameAs(favorite.transpose, favorite.capo) } ?: return
-            saveFavoriteKeys(favorites.map { it.copy(best = !current.best && it == current) }, onSaved)
-        }
-    }
-
-    fun onToggleFavoriteKey(onSaved: (suspend (String, List<FavoriteKey>) -> Unit)? = null) {
-        val transpose = currentTranspose()
-        val capo = currentCapo()
-        val favorites = currentFavoriteKeys()
-        val remaining = favorites.filterNot { it.sameAs(transpose, capo) }
-        saveFavoriteKeys(if (remaining.size != favorites.size) remaining else favorites + FavoriteKey(transpose, capo), onSaved)
-    }
-
-    private fun currentFavoriteKeys(): List<FavoriteKey> =
-        screen.value.localFavoriteKeys ?: source.value?.let { it.local.favoriteKeys(it.tab?.capo ?: 0) }.orEmpty()
-
-    private fun saveFavoriteKeys(favorites: List<FavoriteKey>, onSaved: (suspend (String, List<FavoriteKey>) -> Unit)?) {
-        val tab = source.value?.tab ?: return
-        screen.update { it.copy(localFavoriteKeys = favorites) }
-        playlists.edit {
-            favoriteKeyWrites.withLock {
-                try {
-                    localData.setFavoriteKeys(tab.tabId, formatFavoriteKeys(favorites), favorites.firstOrNull { it.best }?.transpose)
-                    onSaved?.invoke(tab.tabId, favorites)
-                } catch (ex: CancellationException) {
-                    throw ex
-                } catch (ex: Exception) {
-                    screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
-                }
-            }
-        }
+    fun onTransposeDownClick() {
+        transpose(-1)
     }
 
     /**
@@ -1689,7 +1590,7 @@ class TabViewModel(
 
     fun onAutoscrollSliderValueChange(newValue: Float) {
         userAdjustedAutoscroll = true
-        screen.update { it.copy(autoscrollAdjusted = true, autoscroll = it.autoscroll.copy(sliderPosition = newValue)) }
+        screen.update { it.copy(autoscroll = it.autoscroll.copy(sliderPosition = newValue)) }
     }
 
     /**
@@ -1697,23 +1598,12 @@ class TabViewModel(
      * saved here rather than in [onAutoscrollSliderValueChange] to prevent too many database calls,
      * for this tab and as the "last used" speed that tabs without their own saved speed start from.
      */
-    fun onAutoscrollSliderValueChangeFinished() = onAutoscrollSliderValueChangeFinished(onSaved = null)
-
-    fun onAutoscrollSliderValueChangeFinished(onSaved: (suspend (String, Float) -> Unit)?) {
+    fun onAutoscrollSliderValueChangeFinished() {
         val sliderPosition = screen.value.autoscroll.sliderPosition
         viewModelScope.launch(ioDispatcher) {
-            try {
-                autoscrollWrites.withLock {
-                    settings.setAutoscrollSpeed(sliderPosition)
-                    resolveTabId()?.let { id ->
-                        tabs.saveAutoscrollPosition(id, sliderPosition)
-                        onSaved?.invoke(id, sliderPosition)
-                    }
-                }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
+            fork.saveAutoscroll(sliderPosition) {
+                settings.setAutoscrollSpeed(sliderPosition)
+                resolveTabId()?.also { id -> tabs.saveAutoscrollPosition(id, sliderPosition) }
             }
         }
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
@@ -1722,46 +1612,14 @@ class TabViewModel(
     /**
      * Start or pause autoscroll
      */
-    private var playRecorded = false
-
-    /** Count this opening once, either after 30 seconds or when autoscroll starts. */
-    private fun recordPlay() {
-        if (playRecorded) return
-        val id = source.value?.tab?.tabId ?: return
-        playRecorded = true
-        viewModelScope.launch(ioDispatcher) { localData.insert(PlayHistory(tabId = id, playedAt = clock.now().toEpochMilliseconds())) }
-    }
-
-    /** Save tags both beside the song and back to a local file when it has one. */
-    fun onTagsChange(tags: List<String>) {
-        val id = source.value?.tab?.tabId ?: return
-        val normalized = com.gbros.tabslite.utilities.parseTags(tags.joinToString(","))
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                writeLocalTags(id, normalized)
-                localData.upsert((localData.getTabLocalData(id) ?: com.gbros.tabslite.data.tab.TabLocalData(id)).copy(tags = normalized.joinToString(", ")))
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                screen.update { it.copy(userMessage = UserMessage(Message.TabSaveFailed, listOf(ex.message.orEmpty()), isError = true)) }
-            }
-        }
-    }
-
     fun onAutoscrollButtonClick() {
         val starting = screen.value.autoscroll.paused
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !starting)) }
         if (starting) {
-            recordPlay()
+            fork.recordPlay()
             autoscrollUsed = true
             UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value)
         }
-    }
-
-    fun onAutoscrollResetClick() {
-        stopListening()
-        followIndex = 0
-        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true, resetCount = it.autoscroll.resetCount + 1)) }
     }
 
     /**
@@ -2134,16 +1992,6 @@ class TabViewModel(
         screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
     }
 
-    fun onTextSizeStep(increase: Boolean) {
-        val current = screen.value.fontSizeSp
-        val delta = if (increase) TEXT_SIZE_STEP_SP else -TEXT_SIZE_STEP_SP
-        val next = (current + delta).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
-        if (next == current) return
-        userAdjustedZoom = true
-        screen.update { it.copy(fontSizeSp = next) }
-        onZoomFinished()
-    }
-
     /**
      * Called when the user finishes a pinch-zoom gesture. The zoom level is saved for this tab here
      * rather than in [onZoom] to prevent too many database calls.
@@ -2202,36 +2050,6 @@ class TabViewModel(
      */
     fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
-    }
-
-    fun onSectionReferencesExpandedToggled(expand: Boolean) {
-        viewModelScope.launch { settings.setExpandSectionReferences(expand) }
-    }
-
-    fun onChordHintsToggled(show: Boolean) {
-        viewModelScope.launch { settings.setChordHints(show) }
-    }
-
-    fun onTabViewModeSelected(mode: TabViewMode) {
-        viewModelScope.launch { settings.setTabViewMode(mode) }
-    }
-
-    fun onColumnCountChange(count: Int) {
-        viewModelScope.launch {
-            resolveTabId()?.let { localData.setColumnCount(it, count) }
-        }
-    }
-
-    fun onDetailsHiddenToggled(hide: Boolean) {
-        viewModelScope.launch { settings.setHideTabDetails(hide) }
-    }
-
-    fun onHeaderDiagramsToggled(show: Boolean) {
-        viewModelScope.launch { settings.setHeaderDiagrams(show) }
-    }
-
-    fun onBlankLinesHiddenToggled(hide: Boolean) {
-        viewModelScope.launch { settings.setHideBlankLines(hide) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {
@@ -2367,17 +2185,12 @@ class TabViewModel(
         // load the tab content from the database (or the internet if no cached database value)
         load()
 
-        viewModelScope.launch {
-            source.map { it?.tab?.takeIf { tab -> tab.content.isNotBlank() }?.tabId }.filterNotNull().first()
-            delay(PLAYED_AFTER_MS)
-            recordPlay()
-        }
-
-        // Restore the saved speed first, falling back to tempo and then the last-used global speed.
+        // restore this tab's saved zoom level and autoscroll speed. Tabs without a saved zoom level
+        // use the default font size; tabs without a saved speed use the last-used global speed.
+        // Don't overwrite anything the user has already adjusted while this was loading.
         viewModelScope.launch(ioDispatcher) {
             try {
-                val id = resolveTabId()
-                val tabSettings = id?.let { tabs.tabSettings(it) }
+                val tabSettings = resolveTabId()?.let { id -> tabs.tabSettings(id) }
 
                 val savedFontSize = tabSettings?.fontSizeSp
                 if (savedFontSize != null && !userAdjustedZoom) {
@@ -2386,15 +2199,10 @@ class TabViewModel(
                 }
 
                 val savedSliderPosition = tabSettings?.autoscrollSliderPosition
-                val sliderPosition = savedSliderPosition ?: run {
-                    val tempo = id?.let { localData.getTabLocalData(it)?.tempo }.orEmpty()
-                    autoscrollPositionForTempo(tempo, tempoLineHeightPx(screen.value.fontSizeSp)) ?: settings.current().autoscrollSpeed
-                }
-                screen.update {
-                    if (it.autoscrollAdjusted) it
-                    else it.copy(autoscroll = it.autoscroll.copy(sliderPosition = sliderPosition))
-                }
-                autoscrollRestored = savedSliderPosition != null && !screen.value.autoscrollAdjusted
+                val sliderPosition = savedSliderPosition ?: fork.tempoSliderPosition(screen.value.fontSizeSp) ?: settings.current().autoscrollSpeed
+                // checked as it's set, since the user can move the slider meanwhile
+                screen.update { if (userAdjustedAutoscroll) it else it.copy(autoscroll = it.autoscroll.copy(sliderPosition = sliderPosition)) }
+                autoscrollRestored = savedSliderPosition != null && !userAdjustedAutoscroll
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -2687,7 +2495,6 @@ private const val OPEN_ON_TV_ATTEMPTS = 10
 private const val OPEN_ON_TV_WAIT_MS = 3_000L
 
 /** How long a TV that's already running gets to say what it shows, before it's asked to open a tab */
-private const val PLAYED_AFTER_MS = 30_000L
 private const val TV_STATE_WAIT_MS = 1_000L
 
 /** How much of the screen the page buttons of the remote scroll, leaving some of the last page in view */

@@ -597,9 +597,9 @@ class TestTabScreen internal constructor(
      */
     fun tapFavorite() = viewModel.onFavoriteButtonClick()
 
-    fun selectTabViewMode(mode: TabViewMode) = viewModel.onTabViewModeSelected(mode)
+    fun selectTabViewMode(mode: TabViewMode) = viewModel.fork.onTabViewModeSelected(mode)
 
-    fun setChordHints(show: Boolean) = viewModel.onChordHintsToggled(show)
+    fun setChordHints(show: Boolean) = viewModel.fork.onChordHintsToggled(show)
 
     /**
      * Tap one of the "Your rating" stars
@@ -657,11 +657,11 @@ class TestTabScreen internal constructor(
 
     fun transposeDown() = viewModel.onTransposeDownClick()
     fun resetPlayingKey() = viewModel.onTransposeResetClick()
-    fun stepCapo(up: Boolean, keepKey: Boolean) = viewModel.onCapoStep(up, keepKey)
-    fun toggleFavoriteKey() = viewModel.onToggleFavoriteKey()
-    fun selectFavoriteKey(key: FavoriteKey) = viewModel.onSelectFavoriteKey(key)
-    fun selectOriginalKey() = viewModel.onTransposeToOriginalClick()
-    fun selectCapoSuggestion(suggestion: CapoSuggestion) = viewModel.onCapoSuggestionClick(suggestion)
+    fun stepCapo(up: Boolean, keepKey: Boolean) = viewModel.fork.onCapoStep(up, keepKey)
+    fun toggleFavoriteKey() = viewModel.fork.onToggleFavoriteKey()
+    fun selectFavoriteKey(key: FavoriteKey) = viewModel.fork.onSelectFavoriteKey(key)
+    fun selectOriginalKey() = viewModel.fork.onTransposeToOriginalClick()
+    fun selectCapoSuggestion(suggestion: CapoSuggestion) = viewModel.fork.onCapoSuggestionClick(suggestion)
 
     /**
      * Check or uncheck "Use flats" in the three-dot menu
