@@ -61,8 +61,7 @@ object TabMarkup {
                 val (groups, blankAfter) = groupTabLines(block.lines)
                 groups.forEach { group ->
                     val lines = group.lines.joinToString("\n") { serializeLine(it) }
-                    // a line on its own is shown without its indent, as there's nothing to line it up with
-                    emit(TAB_START + (if (group.lines.size == 1) lines.trimStart() else lines) + TAB_END, group.blankBefore)
+                    emit(TAB_START + lines + TAB_END, group.blankBefore)
                 }
                 blankLineBefore = blankLineBefore || blankAfter
             } else {

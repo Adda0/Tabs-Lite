@@ -36,7 +36,7 @@ class TabFileTest {
             {capo: 2}
 
             {comment: Verse 1}
-            [Bb]Even if the [F]sun refused to shine
+                  [Bb]Even if the [F]sun refused to shine
             Even if we [Gm]lived in different [F]times
 
             {comment: Chorus}
@@ -93,7 +93,8 @@ class TabFileTest {
     @Test
     fun exportsWriteNotationWithoutTurningItIntoAChord() {
         val content = "[tab]{ch:(Hmi)}Sing {nt:|}along[/tab]"
-        assertEquals("[tab][ch](Hmi)[/ch] |\nSing along[/tab]", TabFile.toUgMarkup(content))
+        // The bar sits above the 'a' in "along", immediately after the five-character chord.
+        assertEquals("[tab][ch](Hmi)[/ch]|\nSing along[/tab]", TabFile.toUgMarkup(content))
         val chordPro = TabFile.toChordPro(content, "", "", 0)
         assertEquals("[(Hmi)]Sing [*|]along\n", chordPro)
         assertEquals(content, TabFile.read(chordPro).content)
@@ -142,7 +143,6 @@ class TabFileTest {
 
     @Test
     fun ultimateGuitarRoundTrips() {
-        // the leading spaces of a [tab] block aren't shown, and the editor drops them
         assertEquals(canonical(sample), canonical(TabFile.read(TabFile.toUgMarkup(sample)).content))
     }
 

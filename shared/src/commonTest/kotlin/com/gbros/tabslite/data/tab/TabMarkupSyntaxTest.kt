@@ -102,13 +102,14 @@ class TabMarkupSyntaxTest {
     fun theFirstLineOfSeveralInATabBlockKeepsItsIndent() {
         assertEquals(listOf(Triple("   PM---|\ne|--0---|", true, false)), segments("[tab]   PM---|\ne|--0---|[/tab]"))
         assertEquals(listOf(Triple("   PM---|\ne|--0---|", true, false)), segments("[tab]\n  \n   PM---|\ne|--0---|  \n[/tab]"))
-        // a line on its own has nothing to line up with
-        assertEquals(listOf(Triple("one", true, false)), segments("[tab]\n   one \n[/tab]"))
+        assertEquals(listOf(Triple("   one", true, false)), segments("[tab]\n   one \n[/tab]"))
     }
 
     @Test
     fun aChordAboveTheMiddleOfALineStaysThereWhenTheTabIsSaved() {
         val content = "[tab]    {ch:G}\nwords here[/tab]"
         assertEquals(content, TabMarkup.serialize(TabMarkup.parse(content)))
+        val lyric = "[tab]    {ch:G}words here[/tab]"
+        assertEquals(lyric, TabMarkup.serialize(TabMarkup.parse(lyric)))
     }
 }

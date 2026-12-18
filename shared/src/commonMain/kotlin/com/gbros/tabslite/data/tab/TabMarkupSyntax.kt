@@ -4,8 +4,7 @@ package com.gbros.tabslite.data.tab
  * The syntax of stored tab content, for everything that reads or writes it:
  * - `{ch:NAME}` marks a chord. Inside a `[tab]...[/tab]` block it's drawn above the character that
  *   follows it; outside one it's drawn inline.
- * - The text between blocks is trimmed before it's shown, as is the text inside each `[tab]` block.
- *   A blank line between two blocks is shown as a gap.
+ * - Indentation aligns lyrics with chords. Blank lines between blocks are shown as a gap.
  * - A line that is only `[Name]` is a section header.
  */
 internal object TabMarkupSyntax {
@@ -41,8 +40,7 @@ internal object TabMarkupSyntax {
     /**
      * A run of content inside or outside a `[tab]` block
      *
-     * @param text the content, never empty, without blank lines or spaces around it, except the spaces
-     * its first line starts with if it's a `[tab]` block of several lines
+     * @param text the content without surrounding blank lines or trailing whitespace
      * @param blankLineBefore whether a blank line separates it from the segment before it
      */
     class Segment(val text: String, val inTab: Boolean, val blankLineBefore: Boolean)
@@ -61,7 +59,7 @@ internal object TabMarkupSyntax {
         var blankLineBefore = false
 
         fun add(raw: String, inTab: Boolean) {
-            val text = if (inTab) trimTabBlock(raw) else raw.trimEnd().replace(LEADING_BLANK_LINES, "")
+            val text = raw.trimEnd().replace(LEADING_BLANK_LINES, "")
             if (text.isEmpty()) {
                 blankLineBefore = blankLineBefore || hasBlankLine(raw)
                 return
@@ -80,17 +78,6 @@ internal object TabMarkupSyntax {
         }
         add(content.substring(lastIndex), inTab = false)
         return segments
-    }
-
-    /**
-     * [raw], the content of a `[tab]` block, without blank lines or spaces around it. Several lines
-     * are kept lined up with each other, so the first then keeps the spaces it starts with.
-     */
-    private fun trimTabBlock(raw: String): String {
-        val text = raw.trim()
-        if ('\n' !in text) return text
-        val firstLine = raw.lastIndexOf('\n', startIndex = raw.indexOfFirst { !it.isWhitespace() }) + 1
-        return raw.substring(firstLine).trimEnd()
     }
 
     private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE.containsMatchIn(whitespace)
