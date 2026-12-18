@@ -1,5 +1,38 @@
 # CLAUDE.md
 
+## This fork
+
+The `master` branch is the free software fork's branch. It is periodically rebased onto the original
+project's upstream tip; the upstream remote is `upstream`, the fork is `origin`. The user reviews
+and lands that rebase locally. Do not rewrite or delete upstream's full-flavor, iOS, or web sources:
+they stay in the tree to reduce future merge conflicts, but they are not built or released here.
+
+`app/build.gradle.kts` disables all `full` flavor variants. Only `foss` is built, tested, and
+released. The `scripts/check-foss-deps.sh` dependency check still applies. Releases build a signed
+foss APK and a draft GitHub Release; no Play, Sentry, Firebase, or account integration is used.
+
+On-device Pro features are free. Notes, personal ratings, and tabs authored in the app stay in
+Room; no account or purchase is required. Account, playlist-sync, invite, sharing, Cast, and store
+features remain unavailable. The local song folder parser, library, and search adapters are
+Android-side in `platform/LocalSongFiles.kt` and shared in `utilities/` and `data/`.
+
+Database versions in this fork are upstream's plus 100. `ForkMigrations.kt` migrates the old fork
+version 29 to 123 (upstream 23 plus fork tables) and offsets later upstream migrations. Fork-only
+per-song data belongs in `TabLocalData`, notes/ratings in `LocalTabPersonalData`, and authored song
+records in `LocalSong`. Extend `BridgeMigration` for new tables/columns while it is unreleased;
+after release, add a new migration rather than rewriting an existing one. Per-song text size and
+autoscroll use upstream's `TabSettings`. Add DAO methods to `LocalDataAccess` where possible rather
+than growing upstream's `DataAccess`.
+
+When rebasing the fork, preserve its deterministic local song IDs, file formats under
+`docs/formats/`, chord-sheet display semantics, and the preference names used by earlier versions.
+Run the shared and app tests and migration tests before landing.
+
+---
+
+The following describes upstream. Where it conflicts with the fork section above, the fork section
+wins.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Tabs Lite is an app for viewing guitar tabs/chords (package `com.gbros.tabslite`): an Android app in Kotlin + Jetpack Compose, Room, Firebase Firestore, Sentry, and a SwiftUI iOS app in `ios/` that is being moved onto the same Kotlin code. JVM target 21, minSdk 24, compile/targetSdk 37. Dependency versions live in `gradle/libs.versions.toml`.
