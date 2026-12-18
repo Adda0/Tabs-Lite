@@ -2,9 +2,9 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.font.FontWeight
 import com.gbros.tabslite.data.tab.TabContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TabTextAnnotatedStringTest {
@@ -14,7 +14,7 @@ class TabTextAnnotatedStringTest {
         assertEquals("Intro: G  ", text.text)
         val style = text.spanStyles.single()
         assertEquals(Color.Transparent, style.item.color)
-        assertEquals(FontWeight.Bold, style.item.fontWeight)
+        assertNull(style.item.fontWeight)
         assertEquals(7 to 8, style.start to style.end)
     }
 
