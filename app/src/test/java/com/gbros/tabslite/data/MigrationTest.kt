@@ -6,7 +6,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabDraft
-import com.gbros.tabslite.data.tab.TabLocalDataTable
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.chord.Instrument
@@ -99,79 +98,6 @@ class MigrationTest {
         )
     }
 
-    @Test
-    fun entriesLeftBehindByDeletedPlaylistsAreRemoved() = runBlocking {
-        // this fork's version 29 stands in for upstream's 17 to 22, which its devices never had
-        saved(29) {
-            createForkVersion29Tables()
-            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]')")
-            execSQL("INSERT INTO playlist VALUES (3, 1, 'Sunday set', 1, 2, '')")
-            execSQL("INSERT INTO playlist_entry VALUES (1, 3, '7567-1', NULL, NULL, 5, 0)")
-            // playlist 4 was deleted, leaving its entry behind
-            execSQL("INSERT INTO playlist_entry VALUES (2, 4, '7567-1', NULL, NULL, 5, 0)")
-            // Favorites' and Popular's rows are only created on launch, so their entries stay
-            execSQL("INSERT INTO playlist_entry VALUES (3, ${Playlist.FAVORITES_PLAYLIST_ID}, '7567-1', NULL, NULL, 5, 0)")
-            execSQL("INSERT INTO playlist_entry VALUES (4, ${Playlist.TOP_TABS_PLAYLIST_ID}, '7567-1', NULL, NULL, 5, 0)")
-        }
-
-        val dataAccess = open().dataAccess()
-
-        assertEquals(listOf(1), dataAccess.getAllEntriesInPlaylist(3).map { it.entryId })
-        assertEquals(emptyList<Int>(), dataAccess.getAllEntriesInPlaylist(4).map { it.entryId })
-        assertEquals(listOf(3), dataAccess.getAllEntriesInPlaylist(Playlist.FAVORITES_PLAYLIST_ID).map { it.entryId })
-        assertEquals(listOf(4), dataAccess.getAllEntriesInPlaylist(Playlist.TOP_TABS_PLAYLIST_ID).map { it.entryId })
-    }
-
-    @Test
-    fun playlistsFromBeforeSyncGetSyncIds() = runBlocking {
-        saved(29) {
-            createForkVersion29Tables()
-            execSQL("INSERT INTO tabs (id, song_name, recommended, content, text_size_sp, autoscroll_slider) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]', 22.5, 0.4)")
-            execSQL("INSERT INTO playlist VALUES (-1, 0, 'Favorites', 1, 1, '')")
-            execSQL("INSERT INTO playlist VALUES (3, 1, 'Sunday set', 1, 2, 'for church')")
-            execSQL("INSERT INTO playlist_entry VALUES (1, 3, '7567-1', NULL, NULL, 5, 2)")
-            execSQL("INSERT INTO preferences VALUES ('useFlats', 'true')")
-            execSQL("INSERT INTO chord_variation VALUES ('Am-1', 'Am', '[]', '[]', '[]', '[]', 'Guitar')")
-            execSQL("INSERT INTO chord_variation VALUES ('Am-2', 'Am', '[]', '[]', '[]', '[]', 'Banjo')")
-        }
-
-        val dataAccess = open().dataAccess()
-
-        val playlist = dataAccess.getPlaylist(3)
-        assertEquals("Sunday set", playlist.title)
-        assertEquals(32, playlist.syncId.length)
-        assertEquals(PlaylistSync.FAVORITES_SYNC_ID, dataAccess.getPlaylist(Playlist.FAVORITES_PLAYLIST_ID).syncId)
-        assertEquals(listOf("7567-1" to 2), dataAccess.getOrderedEntriesInPlaylist(3).map { it.tabId to it.transpose })
-        // the tab keeps its downloaded content and settings
-        assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
-        // tabs stored before private tabs are public: nobody is listed as a reader
-        assertEquals(emptyList<String>(), dataAccess.getTabInstance("7567-1").readers)
-        assertEquals(emptyList<String>(), dataAccess.getTabInstance("7567-1").sharedVia)
-        assertEquals(22.5f, dataAccess.getTabSettings("7567-1")!!.fontSizeSp)
-        // only guitar and ukulele shapes were stored before shapes were kept per tuning, and they were
-        // all in standard tuning
-        assertEquals(listOf("Am-1"), dataAccess.observeChordVariations("Am", Instrument.Guitar, "E A D G B E").first().map { it.varId })
-        assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
-        // and unfinished tabs can be saved
-        dataAccess.saveTabDraft(TabDraft("new", "{}"))
-        assertEquals("{}", dataAccess.getTabDraft("new"))
-    }
-
-    @Test
-    fun downloadedTabsForgetTheWrongTuningAndDifficulty() = runBlocking {
-        saved(29) {
-            createForkVersion29Tables()
-            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Downloaded', '[]', '[tab]Am[/tab]')")
-            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-2', 'Search result', '[]', '')")
-        }
-
-        val dataAccess = open().dataAccess()
-
-        assertEquals(true, dataAccess.getTabInstance("7567-1").hasUnknownDetails)
-        assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
-        assertEquals("E A D G B E", dataAccess.getTabInstance("7567-2").tuning)
-    }
-
     /**
      * The tables of [version], as Room exported its schema to `shared/schemas`
      */
@@ -187,16 +113,12 @@ class MigrationTest {
             val indices = entity.optJSONArray("indices") ?: continue
             for (j in 0 until indices.length()) execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
         }
-        execSQL(TabLocalDataTable.CREATE)
-        execSQL("CREATE TABLE local_song (song_id TEXT PRIMARY KEY NOT NULL, song_name TEXT NOT NULL, artist_id TEXT NOT NULL, artist_name TEXT NOT NULL, song_genre TEXT NOT NULL)")
-        execSQL("CREATE TABLE local_tab_personal_data (tab_id TEXT PRIMARY KEY NOT NULL, note TEXT, stars INTEGER)")
-        execSQL("CREATE TABLE play_history (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tab_id TEXT NOT NULL, played_at INTEGER NOT NULL)")
-        execSQL("CREATE INDEX index_play_history_tab_id ON play_history (tab_id)")
     }
 
     @Test
     fun syncStatesTheAccountHadntConfirmedGoBackToWhatItLastAccepted() = runBlocking {
         saved(forkVersion(24)) {
+            createForkTables()
             createTablesFromSchema(24)
             execSQL("INSERT INTO sync_state VALUES ('confirmed', 'h1', 'c1', 0, NULL, NULL)")
             execSQL("INSERT INTO sync_state VALUES ('sent-after-h0', 'h1', 'c1', 1, 'h0', 'c0')")

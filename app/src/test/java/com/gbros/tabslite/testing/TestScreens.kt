@@ -9,11 +9,8 @@ import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.CapoSuggestion
-import com.gbros.tabslite.data.tab.FavoriteKey
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.ui.tuner.TunerUiState
@@ -99,7 +96,7 @@ abstract class OpenScreen {
  * [favorites] and [popular].
  */
 class TestHomeScreen internal constructor(
-    private val viewModel: HomeViewModel,
+    internal val viewModel: HomeViewModel,
     private val documents: FakeDocuments,
 ) : OpenScreen() {
 
@@ -145,12 +142,6 @@ class TestHomeScreen internal constructor(
     /**
      * Create a new, empty playlist from the Playlists tab
      */
-    fun sortLocalFiles(sortBy: SortBy) = viewModel.sortLocalFiles(sortBy)
-
-    fun toggleTag(tag: String) = viewModel.toggleTagFilter(tag)
-
-    fun saveTonight(title: String) = viewModel.saveTonightAsPlaylist(title)
-
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
 
     /**
@@ -584,7 +575,7 @@ class TestTuningPickerScreen internal constructor(
  * A tab being viewed. [state] is what it shows; the methods are what the user can do.
  */
 class TestTabScreen internal constructor(
-    private val viewModel: TabViewModel,
+    internal val viewModel: TabViewModel,
     private val documents: FakeDocuments,
 ) : OpenScreen() {
 
@@ -596,10 +587,6 @@ class TestTabScreen internal constructor(
      * Tap the heart, adding this tab to Favorites (or removing it if it's already there)
      */
     fun tapFavorite() = viewModel.onFavoriteButtonClick()
-
-    fun selectTabViewMode(mode: TabViewMode) = viewModel.fork.onTabViewModeSelected(mode)
-
-    fun setChordHints(show: Boolean) = viewModel.fork.onChordHintsToggled(show)
 
     /**
      * Tap one of the "Your rating" stars
@@ -655,14 +642,6 @@ class TestTabScreen internal constructor(
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
 
-    fun transposeDown() = viewModel.onTransposeDownClick()
-    fun resetPlayingKey() = viewModel.onTransposeResetClick()
-    fun stepCapo(up: Boolean, keepKey: Boolean) = viewModel.fork.onCapoStep(up, keepKey)
-    fun toggleFavoriteKey() = viewModel.fork.onToggleFavoriteKey()
-    fun selectFavoriteKey(key: FavoriteKey) = viewModel.fork.onSelectFavoriteKey(key)
-    fun selectOriginalKey() = viewModel.fork.onTransposeToOriginalClick()
-    fun selectCapoSuggestion(suggestion: CapoSuggestion) = viewModel.fork.onCapoSuggestionClick(suggestion)
-
     /**
      * Check or uncheck "Use flats" in the three-dot menu
      */
@@ -701,13 +680,6 @@ class TestTabScreen internal constructor(
      * Press the autoscroll play/pause button
      */
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
-
-    fun resetAutoscroll() = viewModel.onAutoscrollResetClick()
-
-    fun setAutoscrollSpeed(position: Float) {
-        viewModel.onAutoscrollSliderValueChange(position)
-        viewModel.onAutoscrollSliderValueChangeFinished()
-    }
 
     /**
      * Leave the screen, e.g. by switching to another app

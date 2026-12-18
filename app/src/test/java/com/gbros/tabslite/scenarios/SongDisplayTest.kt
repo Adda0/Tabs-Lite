@@ -4,6 +4,8 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.selectTabViewMode
+import com.gbros.tabslite.testing.setChordHints
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

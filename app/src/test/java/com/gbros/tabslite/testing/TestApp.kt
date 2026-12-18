@@ -22,17 +22,10 @@ import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
-import com.gbros.tabslite.data.SongbookClient
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
-import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.utilities.DownloadedSong
-import com.gbros.tabslite.utilities.NotFoundException
-import com.gbros.tabslite.utilities.SongSearchHit
-import com.gbros.tabslite.utilities.SongSource
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
@@ -111,13 +104,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val backend = FakeTabsBackend()
 
-    /** Songbook responses, replacing real site requests in search/source scenarios. */
-    var songbookSearch: suspend (SongSource, String) -> List<SongSearchHit> = { _, _ -> emptyList() }
-    var songbookDownload: suspend (String) -> List<DownloadedSong> = { id -> throw NotFoundException("No fake songbook $id") }
-    private val songbooks = SongbookClient(
-        searchSource = { source, query -> songbookSearch(source, query) },
-        downloadPage = { id -> songbookDownload(id) },
-    )
+    /** The fork's test services ([ForkTestState]) */
+    internal val fork = ForkTestState()
 
     /**
      * The account server: who's signed in, Pro entitlements, and the account functions
@@ -235,32 +223,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         block()
     }
 
-    /** Store a downloaded/local row directly, including its device-owned search metadata. */
-    fun storeDownloaded(tab: Tab, localData: TabLocalData? = null) {
-        TestScope(dispatcher).launch {
-            dataAccess.upsert(tab)
-            if (localData != null) database.localDataAccess().upsert(localData)
-        }
-        settle()
-    }
-
-    fun storedTabs(songId: String): List<Tab> {
-        val result = TestScope(dispatcher).async { dataAccess.getTabsBySongId(songId).first() }
-        settle()
-        return result.getCompleted()
-    }
-
-    fun storedLocalData(tabId: String): TabLocalData? {
-        val result = TestScope(dispatcher).async { database.localDataAccess().getTabLocalData(tabId) }
-        settle()
-        return result.getCompleted()
-    }
-
     /**
-     * Finish pending work, including timers unless [advanceTime] is false.
+     * Let all of the app's pending background work finish (database writes, downloads, ...)
      */
-    fun settle(advanceTime: Boolean = true) {
-        if (advanceTime) dispatcher.scheduler.advanceUntilIdle() else dispatcher.scheduler.runCurrent()
+    fun settle() {
+        if (fork.advanceTime) dispatcher.scheduler.advanceUntilIdle() else dispatcher.scheduler.runCurrent()
     }
 
     /**
@@ -411,11 +378,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun refreshPopular() {
         TestScope(dispatcher).launch { playlists.refreshTopTabs() }
-        settle()
-    }
-
-    fun storeSongHeaders(data: TabLocalData) {
-        TestScope(dispatcher).launch { database.localDataAccess().upsert(data) }
         settle()
     }
 
@@ -596,10 +558,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Open the tab as from search results or a link. Leave timers pending with [advanceTime] false.
+     * Open the tab with [tabId], as from search results or a link
      */
-    fun newTabScreen(tabId: String, from: UsageMetrics.TabSource? = null, advanceTime: Boolean = true): TestTabScreen =
-        openTabScreen(tabId = tabId, entryId = null, from = from, advanceTime = advanceTime)
+    fun newTabScreen(tabId: String, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, from = from)
 
     /**
      * Open the playlist entry with [entryId], as from a playlist or Favorites
@@ -612,7 +573,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle(), advanceTime: Boolean = true): TestTabScreen {
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -636,17 +597,17 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         )
         return TestTabScreen(viewModel, documents).also {
             if (inFrontAtOnce) it.comeToFront()
-            open(it, advanceTime)
+            open(it)
             it.comeToFront()
-            settle(advanceTime)
+            settle()
         }
     }
 
-    private fun open(screen: OpenScreen, advanceTime: Boolean = true) {
+    private fun open(screen: OpenScreen) {
         screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
         screen.startObserving(TestScope(dispatcher))
-        settle(advanceTime)
+        settle()
     }
 
     /**
@@ -730,8 +691,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        val tabsBackend = if (edition == Edition.FOSS) LocalTabsBackend(backend, database, clock, songbooks) else backend
-        tabs = TabRepository(dataAccess, tabsBackend, clock, localData = database.localDataAccess(), songbooks = songbooks)
+        val tabsBackend = if (edition == Edition.FOSS) LocalTabsBackend(backend, database, clock, fork.songbooks) else backend
+        tabs = TabRepository(dataAccess, tabsBackend, clock, localData = database.localDataAccess(), songbooks = fork.songbooks)
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,

@@ -5,6 +5,12 @@ import com.gbros.tabslite.data.PlayHistory
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.newTabScreen
+import com.gbros.tabslite.testing.settle
+import com.gbros.tabslite.testing.saveTonight
+import com.gbros.tabslite.testing.sortLocalFiles
+import com.gbros.tabslite.testing.storeDownloaded
+import com.gbros.tabslite.testing.toggleTag
 import com.gbros.tabslite.ui.common.SortBy
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first

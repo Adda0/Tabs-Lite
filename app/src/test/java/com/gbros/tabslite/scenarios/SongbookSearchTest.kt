@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.songbookSearch
 import com.gbros.tabslite.utilities.SongSearchHit
 import com.gbros.tabslite.utilities.SongSource
 import com.gbros.tabslite.utilities.SongbookSong

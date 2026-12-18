@@ -8,6 +8,11 @@ import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.TabOrigin
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.songbookDownload
+import com.gbros.tabslite.testing.songbookSearch
+import com.gbros.tabslite.testing.storeDownloaded
+import com.gbros.tabslite.testing.storedLocalData
+import com.gbros.tabslite.testing.storedTabs
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.utilities.DownloadedSong
 import com.gbros.tabslite.utilities.SongPageException

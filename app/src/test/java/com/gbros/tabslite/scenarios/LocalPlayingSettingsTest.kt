@@ -5,6 +5,15 @@ import com.gbros.tabslite.data.tab.FavoriteKey
 import com.gbros.tabslite.data.tab.TabLocalData
 import com.gbros.tabslite.data.tab.isSameTransposition
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.resetAutoscroll
+import com.gbros.tabslite.testing.resetPlayingKey
+import com.gbros.tabslite.testing.selectCapoSuggestion
+import com.gbros.tabslite.testing.selectFavoriteKey
+import com.gbros.tabslite.testing.selectOriginalKey
+import com.gbros.tabslite.testing.setAutoscrollSpeed
+import com.gbros.tabslite.testing.stepCapo
+import com.gbros.tabslite.testing.storeSongHeaders
+import com.gbros.tabslite.testing.toggleFavoriteKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
