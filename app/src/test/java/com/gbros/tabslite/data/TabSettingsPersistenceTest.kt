@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.tab.TabLocalData
+import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.testing.FakeTabsBackend
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -36,27 +37,26 @@ class TabSettingsPersistenceTest {
         tabs.saveFontSize(id, 24f)
         tabs.saveAutoscrollPosition(id, 0.6f)
 
+        val expectedLocalData = TabLocalData(
+            id,
+            columnCount = 3,
+            columnCountSet = true,
+            defaultTranspose = -2,
+            favoriteTranspose = 2,
+            favoriteTransposes = "2@3*",
+            currentCapo = 3,
+        )
+        val expectedSettings = TabSettings(id, fontSizeSp = 24f, autoscrollSliderPosition = 0.6f)
+
         tabs.load(id, forceDownload = true)
         assertEquals("Latest lyrics", database.dataAccess().getTabInstance(id).content)
-        assertEquals(
-            TabLocalData(
-                id,
-                columnCount = 3,
-                columnCountSet = true,
-                defaultTranspose = -2,
-                favoriteTranspose = 2,
-                favoriteTransposes = "2@3*",
-                currentCapo = 3,
-            ),
-            localData.getTabLocalData(id),
-        )
-        assertEquals(24f, requireNotNull(tabs.tabSettings(id)?.fontSizeSp), 0f)
-        assertEquals(0.6f, requireNotNull(tabs.tabSettings(id)?.autoscrollSliderPosition), 0f)
+        assertEquals(expectedLocalData, localData.getTabLocalData(id))
+        assertEquals(expectedSettings, tabs.tabSettings(id))
 
         database.upsertTabs(listOf(downloaded.copy(content = "Another refresh")))
         assertEquals("Another refresh", database.dataAccess().getTabInstance(id).content)
-        assertEquals(TabLocalData(id, columnCount = 3, columnCountSet = true), localData.getTabLocalData(id))
-        assertEquals(24f, requireNotNull(tabs.tabSettings(id)?.fontSizeSp), 0f)
+        assertEquals(expectedLocalData, localData.getTabLocalData(id))
+        assertEquals(expectedSettings, tabs.tabSettings(id))
     }
 
     @Test
