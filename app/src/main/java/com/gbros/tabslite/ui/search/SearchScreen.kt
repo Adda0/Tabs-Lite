@@ -63,7 +63,7 @@ import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.InfoCard
-import com.gbros.tabslite.ui.common.ListMaxWidth
+import com.gbros.tabslite.ui.common.listMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
@@ -352,7 +352,7 @@ private fun WriteTabRow(query: String, onClick: () -> Unit) {
 private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) -> Unit) {
     Row(
         modifier = Modifier
-            .readableWidth(ListMaxWidth)
+            .readableWidth(listMaxWidth())
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

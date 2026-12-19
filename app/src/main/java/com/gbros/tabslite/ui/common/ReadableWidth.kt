@@ -52,7 +52,7 @@ fun navigationBarPadding(extra: Dp = 0.dp): PaddingValues =
 @Composable
 fun CenteredListWidth(
     modifier: Modifier = Modifier,
-    maxWidth: Dp = ListMaxWidth,
+    maxWidth: Dp = listMaxWidth(),
     contentPadding: PaddingValues = PaddingValues(),
     content: @Composable (contentPadding: PaddingValues) -> Unit,
 ) {

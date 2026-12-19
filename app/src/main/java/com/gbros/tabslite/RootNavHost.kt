@@ -15,6 +15,8 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.selectTagFilter
+import com.gbros.tabslite.ui.common.LocalFullScreenLayout
+import com.gbros.tabslite.ui.common.rememberFullScreenLayout
 import com.gbros.tabslite.ui.cast.CastBar
 import com.gbros.tabslite.ui.cast.CastBarViewModel
 import androidx.compose.foundation.layout.Column
@@ -190,7 +192,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // not over the keyboard
     val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
     Column(modifier = Modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalRequestedHomePage provides homePage.value, LocalNavigateToTag provides navigateToTag) {
+    CompositionLocalProvider(LocalRequestedHomePage provides homePage.value, LocalNavigateToTag provides navigateToTag, LocalFullScreenLayout provides rememberFullScreenLayout(app.settings)) {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,

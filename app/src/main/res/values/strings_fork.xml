@@ -89,4 +89,6 @@
     <string name="saved_playlist_files">Song files saved: %1$d. Skipped: %2$d. Failed: %3$d.</string>
     <string name="save_song_file_failed">The song file could not be saved</string>
     <string name="choose_song_folder">Choose a song folder</string>
+    <string name="app_setting_full_screen_layout">Full-screen layout</string>
+    <string name="app_setting_full_screen_layout_description">Song lists and songs each fill the screen. Turn off to show a song beside its list and the pages in a side rail on wide screens.</string>
 </resources>

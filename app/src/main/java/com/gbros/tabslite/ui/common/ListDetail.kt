@@ -123,7 +123,7 @@ fun TabListDetail(
     val directive = calculatePaneScaffoldDirective(adaptiveInfo)
     // a phone in landscape is wide enough too, but too short for a list beside the tab, and on a TV the
     // tab takes the whole screen: the remote scrolls it, so it couldn't also pick songs from a list
-    val wide = tabPane != null && !LocalIsTv.current && directive.maxHorizontalPartitions > 1 &&
+    val wide = tabPane != null && !LocalIsTv.current && !LocalFullScreenLayout.current && directive.maxHorizontalPartitions > 1 &&
         adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val openTab: (TabTarget, () -> Unit) -> Unit = { target, navigate ->
         if (wide) selected = target else navigate()

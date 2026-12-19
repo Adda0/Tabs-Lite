@@ -11,4 +11,11 @@ class ForkSettingsTest {
         }
         assertEquals(1, Settings.fromPreferences(emptyMap()).fork.columnCountDefault)
     }
+
+    @Test
+    fun fullScreenLayoutIsOnUnlessTurnedOff() {
+        assertEquals(true, Settings.fromPreferences(emptyMap()).fork.fullScreenLayout)
+        assertEquals(false, Settings.fromPreferences(mapOf("FULL_SCREEN_LAYOUT" to "false")).fork.fullScreenLayout)
+        assertEquals(true, Settings.fromPreferences(mapOf("FULL_SCREEN_LAYOUT" to "other")).fork.fullScreenLayout)
+    }
 }

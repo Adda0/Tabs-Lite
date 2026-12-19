@@ -16,6 +16,7 @@ object ForkPreference {
     const val HIDE_TAB_DETAILS: String = "HIDE_TAB_DETAILS"
     const val HEADER_DIAGRAMS: String = "HEADER_DIAGRAMS"
     const val HIDE_BLANK_LINES: String = "HIDE_BLANK_LINES"
+    const val FULL_SCREEN_LAYOUT: String = "FULL_SCREEN_LAYOUT"
 
     /** SAF grants belong to this install; backup restores cannot reuse them. */
     const val LOCAL_IMPORT_FOLDER_URIS: String = "LOCAL_IMPORT_FOLDER_URI"
@@ -36,6 +37,8 @@ data class ForkSettings(
     val hideTabDetails: Boolean = false,
     val headerDiagrams: Boolean = false,
     val hideBlankLines: Boolean = false,
+    /** Lists and tabs each fill the window instead of upstream's adaptive list-detail layout */
+    val fullScreenLayout: Boolean = true,
 ) {
     companion object {
         fun fromPreferences(values: Map<String, String>): ForkSettings {
@@ -53,6 +56,8 @@ data class ForkSettings(
                 hideTabDetails = values[ForkPreference.HIDE_TAB_DETAILS]?.toBooleanStrictOrNull() ?: defaults.hideTabDetails,
                 headerDiagrams = values[ForkPreference.HEADER_DIAGRAMS]?.toBooleanStrictOrNull() ?: defaults.headerDiagrams,
                 hideBlankLines = values[ForkPreference.HIDE_BLANK_LINES]?.toBooleanStrictOrNull() ?: defaults.hideBlankLines,
+                fullScreenLayout = values[ForkPreference.FULL_SCREEN_LAYOUT]?.toBooleanStrictOrNull()
+                    ?: defaults.fullScreenLayout,
             )
         }
 
@@ -80,3 +85,5 @@ suspend fun SettingsRepository.setColumnCountDefault(count: Int) =
 suspend fun SettingsRepository.setHideTabDetails(hide: Boolean) = save(ForkPreference.HIDE_TAB_DETAILS, hide.toString())
 suspend fun SettingsRepository.setHeaderDiagrams(show: Boolean) = save(ForkPreference.HEADER_DIAGRAMS, show.toString())
 suspend fun SettingsRepository.setHideBlankLines(hide: Boolean) = save(ForkPreference.HIDE_BLANK_LINES, hide.toString())
+suspend fun SettingsRepository.setFullScreenLayout(fullScreen: Boolean) =
+    save(ForkPreference.FULL_SCREEN_LAYOUT, fullScreen.toString())

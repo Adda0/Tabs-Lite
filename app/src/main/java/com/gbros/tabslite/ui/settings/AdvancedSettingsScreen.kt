@@ -110,7 +110,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onChordNotationChange = viewModel::setChordNotation,
             onColumnCountDefaultChange = viewModel::setColumnCountDefault,
             onResetSongColumnCounts = viewModel::resetSongColumnCounts,
-            localSongSettings = { LocalSongSettings(appContainer.localSongFiles) },
+            localSongSettings = { FullScreenLayoutSetting(appContainer.settings); LocalSongSettings(appContainer.localSongFiles) },
             onExportAppData = exportAppData::launch,
         )
     }

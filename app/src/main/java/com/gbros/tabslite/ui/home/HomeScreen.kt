@@ -84,6 +84,7 @@ import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.WindowSize
+import com.gbros.tabslite.ui.common.LocalFullScreenLayout
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.search.TabsSearchBarState
@@ -281,7 +282,7 @@ fun HomeScreen(
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, actions) }
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, actions, selectionActions, navigation) }
 
-    if (windowSize.isLarge) {
+    if (windowSize.isLarge && !LocalFullScreenLayout.current) {
         HomeTabletLayout(
             currentPage = currentPage,
             onPageSelected = { currentPage = it },
@@ -516,7 +517,7 @@ private fun HomePhoneLayout(
     LaunchedEffect(initialPage) { pagerState.scrollToPage(initialPage.ordinal) }
 
     val content = @Composable {
-        Column(modifier = if (windowSize.isShortAndWide) Modifier.fillMaxWidth(0.4f) else Modifier) {
+        Column(modifier = if (windowSize.isShortAndWide && !LocalFullScreenLayout.current) Modifier.fillMaxWidth(0.4f) else Modifier) {
             searchBar()
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
@@ -558,7 +559,7 @@ private fun HomePhoneLayout(
         }
     }
 
-    if (windowSize.isShortAndWide) {
+    if (windowSize.isShortAndWide && !LocalFullScreenLayout.current) {
         Row(
             modifier = Modifier.windowInsetsPadding(horizontalSafeDrawingInsets()),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
