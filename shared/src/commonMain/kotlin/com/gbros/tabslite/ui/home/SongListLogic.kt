@@ -10,7 +10,7 @@ import kotlin.random.Random
 
 const val RECENTLY_PLAYED_MS = 12 * 60 * 60 * 1000L
 
-/** A song played tonight, with a unique placeholder entry for its list item. */
+/** A song played tonight, not in any playlist. */
 data class PlayedSong(val tab: Tab, val lastPlayed: Long) {
     fun playlistTab() = PlaylistTab(tab, PlaylistEntry(entryId = 0, playlistId = 0, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = lastPlayed, transpose = 0))
 }

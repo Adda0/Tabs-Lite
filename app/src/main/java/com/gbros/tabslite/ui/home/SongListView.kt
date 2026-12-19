@@ -106,7 +106,8 @@ fun SongListView(
                                 top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
                             )))
                         }
-                        items(songs, key = { it.entry.entryId }) { song ->
+                        // Tonight rows have no saved playlist entry.
+                        items(songs, key = { if (it.entry.entryId == 0) it.tab.tabId else it.entry.entryId }) { song ->
                             val open = { onNavigateToTab(song.tab.tabId) }
                             SongListItem(
                                 modifier = if (onToggleSelected == null) {
