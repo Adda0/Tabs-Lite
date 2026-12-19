@@ -54,9 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -357,25 +357,24 @@ fun TunerScreen(
 private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlats: Boolean, notation: ChordNotation, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val bubbleSize = if (maxHeight < 260.dp) 88.dp else 112.dp
-        val bubbleCenterPx = with(LocalDensity.current) { (bubbleSize / 2 + 8.dp).toPx() }
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text("−50¢", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 Text("+50¢", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                PitchTrail(trail = trail, topInset = bubbleCenterPx, modifier = Modifier.fillMaxSize())
-                NoteBubble(
-                    reading = reading,
-                    useFlats = useFlats,
-                    notation = notation,
-                    diameter = bubbleSize,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
-                )
-            }
+            PitchTrail(
+                trail = trail,
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("tuner-pitch-trail"),
+            )
+            Spacer(Modifier.height(8.dp))
+            NoteBubble(
+                reading = reading,
+                useFlats = useFlats,
+                notation = notation,
+                diameter = bubbleSize,
+                modifier = Modifier.testTag("tuner-current-note"),
+            )
         }
     }
 }
