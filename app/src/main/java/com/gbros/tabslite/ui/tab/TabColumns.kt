@@ -6,7 +6,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.lazy.LazyListScope
@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -32,8 +34,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +63,8 @@ internal class TabColumns(
     val scrollHeader: NestedScrollConnection,
     val fit: TabFit,
     private val chordsInHeader: Boolean,
+    private val headerHeightPx: MutableIntState,
+    val headerHeight: Dp,
 ) {
     val used: Boolean get() = count > 1
 
@@ -132,29 +138,40 @@ internal class TabColumns(
 
     /**
      * Fits the text to the screen when [fit] is asked to, and as a song opens when the user chose that,
-     * then shows the whole song
+     * then shows the whole song below the header
      */
     @Composable
     fun FitToScreen(state: TabUiState, onFitTextSize: (fontSizeSp: Float, save: Boolean) -> Unit) {
         val fork = state.fork
         val chords = state.chords
+        // the text size and header height of the last fit
+        var applied by remember { mutableStateOf<Pair<Float, Int>?>(null) }
+        // the header grows as the song's details load: fit again then, unless the user zoomed since
+        val header = applied?.takeIf { it.first != state.fontSizeSp }?.second ?: headerHeightPx.intValue
         // again when what's shown or the room for it changes, but not on coming back to this screen
         val autoFitKey = listOf(
-            state.tab?.tabId, fit.area, count, chordsInHeader, chords.instrument, chords.pinnedVariations.size, chords.pinnedPianoChords.size,
-            fork.chordHintsShown, fork.tabViewMode, fork.sectionReferencesExpanded, fork.layout.blankLinesHidden,
+            state.tab?.tabId, fit.area, header, count, chordsInHeader, chords.instrument, chords.pinnedVariations.size, chords.pinnedPianoChords.size,
+            fork.chordHintsShown, fork.tabViewMode, fork.sectionReferencesExpanded, fork.layout.blankLinesHidden, fork.layout.detailsHidden,
         ).hashCode()
         var lastAutoFit by rememberSaveable { mutableStateOf<Int?>(null) }
-        if (fork.fitToScreenOnOpen && loaded && state.content.isNotEmpty() && fit.area != IntSize.Zero && lastAutoFit != autoFitKey) {
+        // each layout only once, so a header whose height follows the text size can't keep the fit changing
+        val autoFitted = remember(state.tab?.tabId) { mutableSetOf<Int>() }
+        val headerMeasured = (stickyHeaderItemIndex ?: firstBlockItemIndex) == 0 || headerHeightPx.intValue > 0
+        if (fork.fitToScreenOnOpen && loaded && state.content.isNotEmpty() && fit.area != IntSize.Zero && headerMeasured &&
+            lastAutoFit != autoFitKey && autoFitKey !in autoFitted
+        ) {
             LaunchedEffect(autoFitKey) {
                 lastAutoFit = autoFitKey
+                autoFitted += autoFitKey
                 fit.request(save = false)
             }
         }
-        TabFitMeasurer(fit, state, count, chordsInHeader, bottomInset) { request, fontSizeSp ->
+        TabFitMeasurer(fit, state, count, chordsInHeader, headerHeightPx.intValue, viewportHeight, bottomInset) { request, fontSizeSp ->
+            applied = fontSizeSp to headerHeightPx.intValue
             onFitTextSize(fontSizeSp, request.save)
             fit.done(request)
             if (used) lastColumn.scrollTo(0)
-            scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            scrollState.scrollToItem(0)
         }
     }
 }
@@ -188,6 +205,15 @@ internal fun rememberTabColumns(
     val pinnedHeightPx = remember(chordsInHeader) { mutableStateOf(0) }
     val pinnedHeight = with(LocalDensity.current) { pinnedHeightPx.value.toDp() }
     val bottomInset = WindowInsets.safeContent.asPaddingValues().calculateBottomPadding()
+    // what's above the pinned chords and the song, kept from when it was last in view
+    val headerHeightPx = remember { mutableIntStateOf(0) }
+    val headerItems = stickyHeaderItemIndex ?: firstBlockItemIndex
+    LaunchedEffect(scrollState, headerItems) {
+        snapshotFlow {
+            scrollState.layoutInfo.visibleItemsInfo.takeIf { items -> items.any { it.index == 0 } }
+                ?.filter { it.index < headerItems }?.sumOf { it.size }
+        }.filterNotNull().collect { headerHeightPx.intValue = it }
+    }
     val scrollHeader = remember(firstBlockItemIndex, stickyHeaderItemIndex) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -216,10 +242,15 @@ internal fun rememberTabColumns(
         scrollHeader = scrollHeader,
         fit = remember { TabFit() },
         chordsInHeader = chordsInHeader,
+        headerHeightPx = headerHeightPx,
+        headerHeight = with(LocalDensity.current) { headerHeightPx.intValue.toDp() },
     )
 }
 
-/** The tab's content in [columns] (when [TabColumns.used]), as one list item filling the screen */
+/**
+ * The tab's content in [columns] (when [TabColumns.used]), as one list item filling the screen, or
+ * only the room below the header when the whole song fits there
+ */
 internal fun LazyListScope.tabColumns(
     columns: TabColumns,
     state: TabUiState,
@@ -239,7 +270,7 @@ internal fun LazyListScope.tabColumns(
             lastColumnScrollState = columns.lastColumn,
             autoscroll = columns.autoscroll,
             onChordClick = onTextClick,
-            modifier = Modifier.height(columns.viewportHeight).fillMaxWidth()
+            modifier = Modifier.heightIn(min = (columns.viewportHeight - columns.headerHeight).coerceAtLeast(0.dp), max = columns.viewportHeight).fillMaxWidth()
                 .padding(bottom = columns.pinnedHeight + columns.bottomInset).nestedScroll(columns.scrollHeader).then(backToReading),
             currentBlockIndex = currentChord?.blockIndex,
             currentChordOffset = currentChord?.charOffset,

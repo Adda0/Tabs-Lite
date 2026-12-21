@@ -1,7 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,12 +38,15 @@ class TabFitToScreenTest {
     private var fontSize by mutableFloatStateOf(14f)
     private var columns: TabColumns? = null
     private var list: LazyListState? = null
+    private var blockCount = 0
 
+    /** A tab screen's list: a header, then the song, in a 400×300 dp screen */
     private fun show(columnCount: Int, lines: Int = 30, fitOnOpen: Boolean = false) {
         val content = song(lines)
+        blockCount = content.size
         compose.setContent {
             AppTheme {
-                BoxWithConstraints(Modifier.width(400.dp).height(240.dp)) {
+                BoxWithConstraints(Modifier.width(400.dp).height(300.dp)) {
                     val scrollState = rememberLazyListState()
                     val state = TabUiState(
                         loadingState = LoadingState.Success,
@@ -49,9 +54,10 @@ class TabFitToScreenTest {
                         fontSizeSp = fontSize,
                         fork = TabForkUiState(layout = TabLayoutUiState(columnCount = columnCount), fitToScreenOnOpen = fitOnOpen),
                     )
-                    val tabColumns = rememberTabColumns(state, scrollState, maxWidth, maxHeight, false, 0, null, false)
+                    val tabColumns = rememberTabColumns(state, scrollState, maxWidth, maxHeight, false, 1, null, false)
                     tabColumns.FitToScreen(state) { size, _ -> fontSize = size }
                     LazyColumn(state = scrollState, modifier = Modifier.fillMaxSize().then(tabColumns.fit.areaModifier)) {
+                        item { Spacer(Modifier.fillMaxWidth().height(60.dp)) }
                         if (tabColumns.used) {
                             tabColumns(tabColumns, state, false, {}, {}, Modifier)
                         } else {
@@ -66,33 +72,41 @@ class TabFitToScreenTest {
         compose.waitForIdle()
     }
 
-    private fun needsScrolling(): Boolean {
+    /** Whether the header and the whole song are on screen at once, with nothing to scroll to */
+    private fun headerAndSongShown(): Boolean {
         val columns = columns!!
-        return if (columns.used) columns.lastColumn.canScrollForward else list!!.canScrollForward
+        val list = list!!
+        val info = list.layoutInfo
+        if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) return false
+        val songEnd = info.visibleItemsInfo.firstOrNull { it.index == if (columns.used) 1 else blockCount } ?: return false
+        return songEnd.offset + songEnd.size <= info.viewportEndOffset && !(columns.used && columns.lastColumn.canScrollForward)
     }
 
     private fun fitAndCheck() {
+        assertFalse(headerAndSongShown())
+        // fitting goes back to the header from wherever the song was scrolled to
+        compose.runOnIdle { list!!.requestScrollToItem(1) }
+        compose.waitForIdle()
         compose.runOnIdle { columns!!.fit.request(save = true) }
         compose.waitForIdle()
         val fitted = fontSize
-        assertFalse("the song still scrolls at $fitted sp", needsScrolling())
+        assertTrue("the header and song aren't all shown at $fitted sp", headerAndSongShown())
 
         // the next size the search could have picked is too big
         fontSize = fitted + 0.3f
         compose.waitForIdle()
-        assertTrue("the song still fits at ${fontSize} sp, bigger than the fitted $fitted sp", needsScrolling())
+        assertFalse("the header and song are still all shown at $fontSize sp, bigger than the fitted $fitted sp", headerAndSongShown())
     }
 
     @Test
-    fun shrinksALongSongToFitOneColumn() {
+    fun shrinksALongSongToFitOneColumnBelowTheHeader() {
         show(columnCount = 1, lines = 15)
-        assertTrue(needsScrolling())
         fitAndCheck()
     }
 
     @Test
-    fun fitsTheSongAcrossColumns() {
-        show(columnCount = 3)
+    fun fitsTheSongAcrossColumnsBelowTheHeader() {
+        show(columnCount = 3, lines = 60)
         fitAndCheck()
     }
 
@@ -100,6 +114,6 @@ class TabFitToScreenTest {
     fun fitsAsTheSongOpensWhenChosen() {
         show(columnCount = 2, fitOnOpen = true)
         assertTrue("the text didn't change from 14 sp", fontSize != 14f)
-        assertFalse(needsScrolling())
+        assertTrue(headerAndSongShown())
     }
 }

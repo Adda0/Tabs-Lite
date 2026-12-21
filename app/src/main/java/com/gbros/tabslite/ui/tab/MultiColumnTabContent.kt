@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabText
+import java.util.IdentityHashMap
 
 internal class MultiColumnAutoscroll {
     var fixedColumnsHeight = 0
@@ -89,13 +90,22 @@ internal fun MultiColumnTabContent(
         val gap = columnGap(constraints.maxWidth, columnCount)
         val contentWidth = constraints.maxWidth - gap * (columnCount - 1)
         val width = contentWidth / columnCount
-        val height = constraints.maxHeight
+        val fullHeight = constraints.maxHeight
         var measureIndex = 0
-        val partition = partitionTabColumns(indexed, columnCount, height) { entry ->
+        // whole blocks are measured once, though both heights may be tried
+        val heights = IdentityHashMap<ColumnBlock, Int>()
+        fun heightOf(entry: ColumnBlock): Int = heights.getOrPut(entry) {
             subcompose("measure-${measureIndex++}") {
                 TabContentBlockView(block = entry.block, fontSizeSp = fontSizeSp, fontStyle = fontStyle, notation = notation, onChordClick = {})
             }.single().measure(Constraints(maxWidth = width)).height
         }
+        // only as tall as the room below the header ([Constraints.minHeight]) when the whole song fits there
+        val short = constraints.minHeight
+        val compact = if (short in 1 until fullHeight) {
+            partitionTabColumns(indexed, columnCount, short, ::heightOf).takeIf { it.columns.last().sumOf(::heightOf) <= short }
+        } else null
+        val height = if (compact != null) short else fullHeight
+        val partition = compact ?: partitionTabColumns(indexed, columnCount, height, ::heightOf)
         autoscroll.fixedColumnsHeight = partition.fixedColumnsHeight
         val columns = partition.columns.mapIndexed { index, entries ->
             val last = index == columnCount - 1

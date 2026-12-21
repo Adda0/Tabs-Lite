@@ -21,9 +21,11 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabContentBlock
+import java.util.IdentityHashMap
 
 /** A request to fit the song to the screen; [save] keeps the text size for the tab, as zooming does */
 internal data class FitRequest(val id: Int, val save: Boolean)
@@ -56,9 +58,10 @@ private data class FitResult(val request: FitRequest, val fontSizeSp: Float)
 
 /**
  * When [fit] has a request, finds the largest text size at which all of [state]'s content, as it's shown
- * now, fits in [columnCount] columns of the list's area without scrolling: below the pinned chords when
- * they're in the list ([chordsInHeader]) and above [bottomInset]. Blocks that keep their alignment must
- * also fit across their column instead of scrolling sideways, unless they can't at any size. Shows nothing.
+ * now, fits in [columnCount] columns of the list's area without scrolling, below the header
+ * ([headerHeight]) and the pinned chords when they're in the list ([chordsInHeader]), and above
+ * [bottomInset]. Blocks that keep their alignment must also fit across their column instead of
+ * scrolling sideways, unless they can't at any size. Shows nothing.
  */
 @Composable
 internal fun TabFitMeasurer(
@@ -66,6 +69,8 @@ internal fun TabFitMeasurer(
     state: TabUiState,
     columnCount: Int,
     chordsInHeader: Boolean,
+    headerHeight: Int,
+    viewportHeight: Dp,
     bottomInset: Dp,
     onFitted: suspend (FitRequest, fontSizeSp: Float) -> Unit,
 ) {
@@ -83,7 +88,7 @@ internal fun TabFitMeasurer(
         val area = fit.area
         if (request != null && request != last.request && blocks.isNotEmpty() && area.width > 0 && area.height > 0) {
             last.request = request
-            result = FitResult(request, fittingFontSize(state, indexed, columnCount, area, chordsInHeader, bottomInset, textMeasurer, monospaceFamily))
+            result = FitResult(request, fittingFontSize(state, indexed, columnCount, area, chordsInHeader, headerHeight, viewportHeight, bottomInset, textMeasurer, monospaceFamily))
         }
         layout(0, 0) {}
     }
@@ -95,13 +100,15 @@ private fun SubcomposeMeasureScope.fittingFontSize(
     columnCount: Int,
     area: IntSize,
     chordsInHeader: Boolean,
+    headerHeight: Int,
+    viewportHeight: Dp,
     bottomInset: Dp,
     textMeasurer: TextMeasurer,
     monospaceFamily: FontFamily,
 ): Float {
     val gap = if (columnCount > 1) columnGap(area.width, columnCount) else 0
     val width = (area.width - gap * (columnCount - 1)) / columnCount
-    // as they are once the list is scrolled to the song, stuck to the top
+    // as they are below the header, before they stick to the top
     val pinnedHeight = if (chordsInHeader) {
         subcompose("fit-pinned") {
             PinnedChords(
@@ -109,11 +116,16 @@ private fun SubcomposeMeasureScope.fittingFontSize(
                 pianoChords = state.chords.pinnedPianoChords,
                 instrument = state.chords.instrument,
                 notation = state.chords.chordNotation,
-                stuckFraction = 1f,
+                stuckFraction = 0f,
             )
         }.maxOfOrNull { it.measure(Constraints(maxWidth = area.width)).height } ?: 0
     } else 0
-    val height = area.height - pinnedHeight - bottomInset.roundToPx()
+    val height = if (columnCount == 1) {
+        area.height - headerHeight - pinnedHeight - bottomInset.roundToPx()
+    } else {
+        // what the columns get below the header (see tabColumns), rounded as they are
+        (viewportHeight - headerHeight.toDp()).coerceAtLeast(0.dp).roundToPx() - (pinnedHeight.toDp() + bottomInset).roundToPx()
+    }
     if (height <= 0) return MIN_FONT_SIZE_SP
 
     var slot = 0
@@ -127,8 +139,10 @@ private fun SubcomposeMeasureScope.fittingFontSize(
             blocks.all { total += heightOf(it.block, fontSizeSp); total <= height }
         } else {
             // the fixed columns never overflow, so the song fits if the last one doesn't need to scroll
-            val lastColumn = partitionTabColumns(blocks, columnCount, height) { heightOf(it.block, fontSizeSp) }.columns.last()
-            lastColumn.sumOf { heightOf(it.block, fontSizeSp) } <= height
+            val heights = IdentityHashMap<ColumnBlock, Int>()
+            val measured = { entry: ColumnBlock -> heights.getOrPut(entry) { heightOf(entry.block, fontSizeSp) } }
+            val lastColumn = partitionTabColumns(blocks, columnCount, height, measured).columns.last()
+            lastColumn.sumOf(measured) <= height
         }
     }
 }
