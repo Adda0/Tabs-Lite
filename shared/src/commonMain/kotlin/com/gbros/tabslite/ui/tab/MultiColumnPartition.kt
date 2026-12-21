@@ -26,7 +26,7 @@ fun <T : Any> partitionMultiColumn(
         while (true) {
             val block = pendingBlock ?: blocks.getOrNull(nextBlockIndex)?.also { nextBlockIndex++ } ?: break
             val blockHeight = heightOf(block)
-            if (currentColumn.isEmpty() || currentHeight + blockHeight <= columnHeight) {
+            if (currentHeight + blockHeight <= columnHeight) {
                 currentColumn.add(block)
                 currentHeight += blockHeight
                 pendingBlock = null

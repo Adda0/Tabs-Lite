@@ -44,10 +44,10 @@ class MultiColumnPartitionTest {
     }
 
     @Test
-    fun aBlockTooTallForTheWholeColumnStaysWholeThere() {
+    fun aBlockTooTallForTheWholeColumnIsSplitThereToo() {
         val result = partitionText(listOf("1\n2\n3\n4\n5\n6\n7", "z"), columnCount = 2)
-        assertEquals(listOf("1\n2\n3\n4\n5\n6\n7"), result.columns.first())
-        assertEquals(listOf("z"), result.columns.last())
+        assertEquals(listOf("1\n2\n3\n4\n5\n6"), result.columns.first())
+        assertEquals(listOf("7", "z"), result.columns.last())
         assertEquals(columnHeight, result.fixedColumnsHeight)
     }
 

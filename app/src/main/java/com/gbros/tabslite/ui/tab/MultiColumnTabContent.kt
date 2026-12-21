@@ -61,7 +61,6 @@ internal fun MultiColumnTabContent(
     onTextTap: ((blockIndex: Int, charOffset: Int) -> Unit)? = null,
 ) {
     val indexed = remember(blocks) { blocks.mapIndexed { index, block -> ColumnBlock(index, block) } }
-    val fixedScroll = remember(columnCount) { List(columnCount - 1) { ScrollState(0) } }
     val activeBlock by rememberUpdatedState(currentBlockIndex)
     val activeOffset by rememberUpdatedState(currentChordOffset)
     val textTap by rememberUpdatedState(onTextTap)
@@ -90,10 +89,9 @@ internal fun MultiColumnTabContent(
         autoscroll.fixedColumnsHeight = partition.fixedColumnsHeight
         val columns = partition.columns.mapIndexed { index, entries ->
             val last = index == columnCount - 1
-            val scroll = if (last) lastColumnScrollState else fixedScroll[index]
             val columnWidth = if (last) contentWidth - width * index else width
             subcompose(index) {
-                Column(Modifier.verticalScroll(scroll)) {
+                Column(if (last) Modifier.verticalScroll(lastColumnScrollState) else Modifier) {
                     entries.forEach { entry ->
                         val highlighted = if (activeBlock == entry.index) activeOffset?.minus(entry.offset)?.takeIf {
                             entry.block.content.chords.any { chord -> chord.start == it }
