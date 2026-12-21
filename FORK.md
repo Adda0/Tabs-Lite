@@ -17,8 +17,8 @@ import, and edit your own tabs, and keep personal notes and ratings on your devi
   (`AccountRepository.isPlus` is always true), and notes, personal ratings and tabs authored in the
   app stay in Room (`LocalTabsBackend`). Accounts, playlist sync, invites, sharing, Cast and store
   features stay unavailable.
-- Local song folders, the `.song` format (`docs/formats/`), per-song data, play history, tags and
-  the extra tab views are fork features.
+- Local song folders, the `.song` format (`docs/formats/`), per-song data, play history, tags,
+  fitting a song to the screen and the extra tab views are fork features.
 - Song lists and songs fill the screen by default, as before upstream's adaptive layout; the
   Full-screen layout switch in Advanced settings brings upstream's list-detail panes, navigation
   rail and narrowed lists back. Screens read it through `LocalFullScreenLayout`

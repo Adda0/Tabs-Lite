@@ -36,6 +36,7 @@
     <string name="tab_text_size_value">%1$d sp</string>
     <string name="tab_text_size_decrease_accessibility_text">Decrease text size</string>
     <string name="tab_text_size_increase_accessibility_text">Increase text size</string>
+    <string name="tab_fit_to_screen" translation_description="Accessibility text of the button that sets the largest text size at which the whole song fits on the screen">Fit song to screen</string>
     <string name="tab_hide_details">Hide song details</string>
     <string name="tab_show_details">Show song details</string>
     <string name="tab_header_diagrams">Rhythm and chord diagrams</string>
@@ -90,4 +91,6 @@
     <string name="choose_song_folder">Choose a song folder</string>
     <string name="app_setting_full_screen_layout">Full-screen layout</string>
     <string name="app_setting_full_screen_layout_description">Song lists and songs each fill the screen. Turn off to show a song beside its list and the pages in a side rail on wide screens.</string>
+    <string name="app_setting_fit_to_screen">Fit songs to the screen</string>
+    <string name="app_setting_fit_to_screen_description">Each song opens with the largest text that shows all of it at once, in its columns and with the chords as they are shown.</string>
 </resources>

@@ -60,6 +60,8 @@ data class TabForkUiState(
     val tabViewMode: TabViewMode = ForkSettings().tabViewMode,
     val layout: TabLayoutUiState = TabLayoutUiState(),
     val playingKey: TabPlayingKeyUiState = TabPlayingKeyUiState(),
+    /** Fit the song to the screen each time it opens ([com.gbros.tabslite.data.ForkSettings.fitToScreenOnOpen]) */
+    val fitToScreenOnOpen: Boolean = ForkSettings().fitToScreenOnOpen,
     /** Counts the autoscroll resets, each of which scrolls the tab back to the top */
     val autoscrollResets: Int = 0,
 )
@@ -185,6 +187,7 @@ class TabForkController internal constructor(
             tabViewMode = settings.fork.tabViewMode,
             layout = layout,
             playingKey = playingKey,
+            fitToScreenOnOpen = settings.fork.fitToScreenOnOpen,
             autoscrollResets = resets,
         )
     }.distinctUntilChanged()

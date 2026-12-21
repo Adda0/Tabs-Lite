@@ -60,7 +60,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
  * The smallest fraction of the user's font size that a monospace block is shrunk to in order to fit
  * the screen width. Wider blocks scroll horizontally instead.
  */
-private const val MIN_MONOSPACE_SCALE = 0.6f
+internal const val MIN_MONOSPACE_SCALE = 0.6f
 
 /**
  * Displays a single TabContentBlock with chords positioned above the text. Always laid out left to

@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +31,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import com.gbros.tabslite.LoadingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -55,6 +57,8 @@ internal class TabColumns(
     val bottomInset: Dp,
     val viewportHeight: Dp,
     val scrollHeader: NestedScrollConnection,
+    val fit: TabFit,
+    private val chordsInHeader: Boolean,
 ) {
     val used: Boolean get() = count > 1
 
@@ -125,6 +129,34 @@ internal class TabColumns(
             }
         }
     }
+
+    /**
+     * Fits the text to the screen when [fit] is asked to, and as a song opens when the user chose that,
+     * then shows the whole song
+     */
+    @Composable
+    fun FitToScreen(state: TabUiState, onFitTextSize: (fontSizeSp: Float, save: Boolean) -> Unit) {
+        val fork = state.fork
+        val chords = state.chords
+        // again when what's shown or the room for it changes, but not on coming back to this screen
+        val autoFitKey = listOf(
+            state.tab?.tabId, fit.area, count, chordsInHeader, chords.instrument, chords.pinnedVariations.size, chords.pinnedPianoChords.size,
+            fork.chordHintsShown, fork.tabViewMode, fork.sectionReferencesExpanded, fork.layout.blankLinesHidden,
+        ).hashCode()
+        var lastAutoFit by rememberSaveable { mutableStateOf<Int?>(null) }
+        if (fork.fitToScreenOnOpen && loaded && state.content.isNotEmpty() && fit.area != IntSize.Zero && lastAutoFit != autoFitKey) {
+            LaunchedEffect(autoFitKey) {
+                lastAutoFit = autoFitKey
+                fit.request(save = false)
+            }
+        }
+        TabFitMeasurer(fit, state, count, chordsInHeader, bottomInset) { request, fontSizeSp ->
+            onFitTextSize(fontSizeSp, request.save)
+            fit.done(request)
+            if (used) lastColumn.scrollTo(0)
+            scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+        }
+    }
 }
 
 @Composable
@@ -182,6 +214,8 @@ internal fun rememberTabColumns(
         bottomInset = bottomInset,
         viewportHeight = viewportHeight,
         scrollHeader = scrollHeader,
+        fit = remember { TabFit() },
+        chordsInHeader = chordsInHeader,
     )
 }
 

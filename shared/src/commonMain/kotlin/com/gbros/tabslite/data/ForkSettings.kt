@@ -17,6 +17,7 @@ object ForkPreference {
     const val HEADER_DIAGRAMS: String = "HEADER_DIAGRAMS"
     const val HIDE_BLANK_LINES: String = "HIDE_BLANK_LINES"
     const val FULL_SCREEN_LAYOUT: String = "FULL_SCREEN_LAYOUT"
+    const val FIT_TO_SCREEN_ON_OPEN: String = "FIT_TO_SCREEN_ON_OPEN"
 
     /** SAF grants belong to this install; backup restores cannot reuse them. */
     const val LOCAL_IMPORT_FOLDER_URIS: String = "LOCAL_IMPORT_FOLDER_URI"
@@ -39,6 +40,8 @@ data class ForkSettings(
     val hideBlankLines: Boolean = false,
     /** Lists and tabs each fill the window instead of upstream's adaptive list-detail layout */
     val fullScreenLayout: Boolean = true,
+    /** Each song opens at the largest text size that shows all of it at once */
+    val fitToScreenOnOpen: Boolean = false,
 ) {
     companion object {
         fun fromPreferences(values: Map<String, String>): ForkSettings {
@@ -58,6 +61,8 @@ data class ForkSettings(
                 hideBlankLines = values[ForkPreference.HIDE_BLANK_LINES]?.toBooleanStrictOrNull() ?: defaults.hideBlankLines,
                 fullScreenLayout = values[ForkPreference.FULL_SCREEN_LAYOUT]?.toBooleanStrictOrNull()
                     ?: defaults.fullScreenLayout,
+                fitToScreenOnOpen = values[ForkPreference.FIT_TO_SCREEN_ON_OPEN]?.toBooleanStrictOrNull()
+                    ?: defaults.fitToScreenOnOpen,
             )
         }
 
@@ -87,3 +92,5 @@ suspend fun SettingsRepository.setHeaderDiagrams(show: Boolean) = save(ForkPrefe
 suspend fun SettingsRepository.setHideBlankLines(hide: Boolean) = save(ForkPreference.HIDE_BLANK_LINES, hide.toString())
 suspend fun SettingsRepository.setFullScreenLayout(fullScreen: Boolean) =
     save(ForkPreference.FULL_SCREEN_LAYOUT, fullScreen.toString())
+suspend fun SettingsRepository.setFitToScreenOnOpen(fit: Boolean) =
+    save(ForkPreference.FIT_TO_SCREEN_ON_OPEN, fit.toString())

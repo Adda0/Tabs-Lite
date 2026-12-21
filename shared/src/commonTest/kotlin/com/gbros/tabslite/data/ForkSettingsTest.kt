@@ -18,4 +18,11 @@ class ForkSettingsTest {
         assertEquals(false, Settings.fromPreferences(mapOf("FULL_SCREEN_LAYOUT" to "false")).fork.fullScreenLayout)
         assertEquals(true, Settings.fromPreferences(mapOf("FULL_SCREEN_LAYOUT" to "other")).fork.fullScreenLayout)
     }
+
+    @Test
+    fun fitToScreenOnOpenIsOffUnlessTurnedOn() {
+        assertEquals(false, Settings.fromPreferences(emptyMap()).fork.fitToScreenOnOpen)
+        assertEquals(true, Settings.fromPreferences(mapOf("FIT_TO_SCREEN_ON_OPEN" to "true")).fork.fitToScreenOnOpen)
+        assertEquals(false, Settings.fromPreferences(mapOf("FIT_TO_SCREEN_ON_OPEN" to "other")).fork.fitToScreenOnOpen)
+    }
 }

@@ -877,6 +877,13 @@ class TabViewModel(
         onZoomFinished()
     }
 
+    /** Show the text at [fontSizeSp], the size that fits the whole song; [save] keeps it for this tab like a zoom */
+    fun onFitTextSize(fontSizeSp: Float, save: Boolean) {
+        userAdjustedZoom = true
+        screen.update { it.copy(fontSizeSp = fontSizeSp.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
+        if (save) onZoomFinished()
+    }
+
     /** Pause autoscroll and go back to the top of the tab */
     fun onAutoscrollResetClick() {
         stopListening()

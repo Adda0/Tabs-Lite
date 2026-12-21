@@ -728,6 +728,7 @@ fun TabScreen(
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
     val columns = rememberTabColumns(state, scrollState, if (chordsInRail) maxWidth - maxChordRailWidth else maxWidth, maxHeight, chordsInHeader, firstBlockItemIndex, stickyHeaderItemIndex, isTv)
+    columns.FitToScreen(state, forkActions.onFitTextSize)
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
@@ -861,7 +862,7 @@ fun TabScreen(
                     left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
                     right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
                 )
-            )
+            ).then(columns.fit.areaModifier)
     )
     {
         item {

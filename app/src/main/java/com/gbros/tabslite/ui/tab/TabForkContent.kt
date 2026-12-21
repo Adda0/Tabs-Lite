@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +59,7 @@ data class TabForkActions(
     val onTabViewModeSelected: (TabViewMode) -> Unit = {},
     val onColumnCountChange: (Int) -> Unit = {},
     val onTextSizeStep: (Boolean) -> Unit = {},
+    val onFitTextSize: (fontSizeSp: Float, save: Boolean) -> Unit = { _, _ -> },
     val onDetailsHiddenToggled: (Boolean) -> Unit = {},
     val onHeaderDiagramsToggled: (Boolean) -> Unit = {},
     val onBlankLinesHiddenToggled: (Boolean) -> Unit = {},
@@ -82,6 +84,7 @@ internal fun rememberTabForkActions(viewModel: TabViewModel): TabForkActions {
         onTabViewModeSelected = fork::onTabViewModeSelected,
         onColumnCountChange = fork::onColumnCountChange,
         onTextSizeStep = viewModel::onTextSizeStep,
+        onFitTextSize = viewModel::onFitTextSize,
         onDetailsHiddenToggled = fork::onDetailsHiddenToggled,
         onHeaderDiagramsToggled = fork::onHeaderDiagramsToggled,
         onBlankLinesHiddenToggled = fork::onBlankLinesHiddenToggled,
@@ -135,6 +138,9 @@ internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, columns: 
         ColumnCountStepper(columns.count, actions.onColumnCountChange, columns.maxColumns)
         Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextSizeStepper(state.fontSizeSp, actions.onTextSizeStep)
+        IconButton(onClick = { columns.fit.request(save = true) }, modifier = Modifier.size(32.dp)) {
+            Icon(imageVector = Icons.Default.FitScreen, contentDescription = stringResource(R.string.tab_fit_to_screen))
+        }
         IconButton(
             onClick = { actions.onDetailsHiddenToggled(!state.fork.layout.detailsHidden) },
             modifier = Modifier.size(32.dp),
