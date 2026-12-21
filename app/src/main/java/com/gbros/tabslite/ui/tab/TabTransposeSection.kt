@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -57,27 +56,10 @@ internal fun TabTransposeSection(
     val favoriteHere = playingKey.favoriteKeys.any { it.sameAs(transpose, capo) }
 
     Column(Modifier.padding(horizontal = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.tab_transpose_status, keyWithSteps(transpose + capo), keyWithSteps(transpose), capo),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            IconButton(
-                onClick = onTransposeResetClick,
-                enabled = transpose != 0 || capo != writtenCapo,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset))
-            }
-            IconButton(onClick = onToggleFavoriteKey, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    if (favoriteHere) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = stringResource(if (favoriteHere) R.string.tab_transpose_favorite_remove else R.string.tab_transpose_favorite_add),
-                )
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             TabStepper(
                 value = if (writtenKey.isBlank()) stringResource(R.string.tab_transpose, transpose)
                 else stringResource(R.string.tab_transpose_chords, keyWithSteps(transpose)),
@@ -86,6 +68,7 @@ internal fun TabTransposeSection(
                 onDecrease = onTransposeDownClick,
                 onIncrease = onTransposeUpClick,
             )
+            Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
             TabStepper(
                 value = stringResource(R.string.tab_transpose_capo, capo),
                 decrease = R.string.tab_capo_down_accessibility_text,
@@ -95,6 +78,7 @@ internal fun TabTransposeSection(
                 decreaseEnabled = capo > 0,
                 increaseEnabled = capo < MAX_CAPO,
             )
+            Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
             TabStepper(
                 value = stringResource(R.string.tab_transpose_capo_keep_key),
                 decrease = R.string.tab_capo_keep_key_down_accessibility_text,
@@ -104,6 +88,19 @@ internal fun TabTransposeSection(
                 decreaseEnabled = capo > 0,
                 increaseEnabled = capo < MAX_CAPO,
             )
+            IconButton(
+                onClick = onTransposeResetClick,
+                enabled = transpose != 0 || capo != writtenCapo,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset))
+            }
+            IconButton(onClick = onToggleFavoriteKey, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    if (favoriteHere) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = stringResource(if (favoriteHere) R.string.tab_transpose_favorite_remove else R.string.tab_transpose_favorite_add),
+                )
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(

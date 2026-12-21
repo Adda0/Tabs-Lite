@@ -36,14 +36,13 @@
     <string name="tab_text_size_value">%1$d sp</string>
     <string name="tab_text_size_decrease_accessibility_text">Decrease text size</string>
     <string name="tab_text_size_increase_accessibility_text">Increase text size</string>
-    <string name="tab_hide_details_accessibility_text">Hide song details</string>
-    <string name="tab_show_details_accessibility_text">Show song details</string>
+    <string name="tab_hide_details">Hide song details</string>
+    <string name="tab_show_details">Show song details</string>
     <string name="tab_header_diagrams">Rhythm and chord diagrams</string>
     <string name="tab_hide_blank_lines">Hide empty lines</string>
     <string name="tab_transpose_decrease">Transpose down</string>
     <string name="tab_transpose_increase">Transpose up</string>
     <string name="tab_transpose_reset">Reset transposition</string>
-    <string name="tab_transpose_status">Sounds in: %1$s · chords %2$s · capo %3$d</string>
     <string name="tab_transpose_chords">Chords: %s</string>
     <string name="tab_transpose_capo">Capo: %d</string>
     <string name="tab_transpose_capo_keep_key">Capo, same key</string>

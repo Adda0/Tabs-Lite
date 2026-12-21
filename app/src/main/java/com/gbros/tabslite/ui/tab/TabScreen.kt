@@ -645,6 +645,7 @@ fun TabScreen(
         showSimplifySheet = true
     }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var showRatingDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     // without accounts: no rating, notes, private sharing or editing in place; editing opens the
@@ -726,7 +727,7 @@ fun TabScreen(
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
-    val columns = rememberTabColumns(state, scrollState, if (chordsInRail) maxWidth - maxChordRailWidth else maxWidth, chordsInHeader, firstBlockItemIndex, stickyHeaderItemIndex, isTv)
+    val columns = rememberTabColumns(state, scrollState, if (chordsInRail) maxWidth - maxChordRailWidth else maxWidth, maxHeight, chordsInHeader, firstBlockItemIndex, stickyHeaderItemIndex, isTv)
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
@@ -915,7 +916,7 @@ fun TabScreen(
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 monospace = state.fontStyle == FontStyle.Mono,
                 onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
-                displayOptions = { closeMenu -> TabForkMenuItems(state, forkActions, closeMenu) },
+                displayOptions = { closeMenu -> TabForkMenuItems(state, columns, forkActions, closeMenu, onRatingClick = { showRatingDialog = true }) },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true
@@ -928,7 +929,7 @@ fun TabScreen(
                 showNote = state.showNote,
             ) }
 
-            TabTitleHeader(state, title = titleBuilder, columns = columns, actions = forkActions)
+            TabTitleHeader(state, title = titleBuilder, actions = forkActions)
             if (playlist != null) {
                 TabPlaylistNavigation(
                     title = playlist.title,
@@ -1004,20 +1005,7 @@ fun TabScreen(
                 }
             }
             item {
-                // rate the tab once you've seen all of it. Private tabs aren't rated, and nothing is
-                // rated without accounts.
-                if (state.showRating) {
-                    TabRating(
-                        myRating = state.myRating,
-                        canRate = state.canRate,
-                        onRate = onRate,
-                        onSignInToRate = onSignInToRate,
-                        // beside the autoscroll button, never under it, even while its slider and
-                        // mode toggle stretch the button's column up the screen
-                        modifier = Modifier.padding(top = 32.dp, end = AUTOSCROLL_BUTTON_CLEARANCE)
-                    )
-                }
-                Spacer(modifier = Modifier.padding(vertical = 24.dp))
+                Spacer(modifier = Modifier.padding(vertical = 8.dp))
                 if (playlist != null) {
                     TabPlaylistNavigation(
                         modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE).focusRequester(endControlsFocus).focusGroup(),
@@ -1107,6 +1095,16 @@ fun TabScreen(
                     onEditOwnClick(tab.songId, tab.tabId, importUri)
                 }
             } else null,
+        )
+    }
+
+    if (showRatingDialog && state.showRating) {
+        TabRatingDialog(
+            myRating = state.myRating,
+            canRate = state.canRate,
+            onRate = onRate,
+            onSignInToRate = onSignInToRate,
+            onDismiss = { showRatingDialog = false },
         )
     }
 

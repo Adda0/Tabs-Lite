@@ -561,8 +561,8 @@ data class TabUiState(
     val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
 
     /**
-     * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
-     * accounts, where nothing is rated
+     * Whether the menu offers rating the tab: not for private tabs, and not without accounts,
+     * where nothing is rated
      */
     val showRating: Boolean get() = if (fork.localFirst) tab != null else accountsAvailable && tab.isRated
 

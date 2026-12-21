@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.lazy.LazyListScope
@@ -52,6 +53,7 @@ internal class TabColumns(
     private val pinnedHeightPx: MutableState<Int>,
     val pinnedHeight: Dp,
     val bottomInset: Dp,
+    val viewportHeight: Dp,
     val scrollHeader: NestedScrollConnection,
 ) {
     val used: Boolean get() = count > 1
@@ -130,6 +132,7 @@ internal fun rememberTabColumns(
     state: TabUiState,
     scrollState: LazyListState,
     readingWidth: Dp,
+    viewportHeight: Dp,
     chordsInHeader: Boolean,
     firstBlockItemIndex: Int,
     stickyHeaderItemIndex: Int?,
@@ -177,6 +180,7 @@ internal fun rememberTabColumns(
         pinnedHeightPx = pinnedHeightPx,
         pinnedHeight = pinnedHeight,
         bottomInset = bottomInset,
+        viewportHeight = viewportHeight,
         scrollHeader = scrollHeader,
     )
 }
@@ -201,7 +205,7 @@ internal fun LazyListScope.tabColumns(
             lastColumnScrollState = columns.lastColumn,
             autoscroll = columns.autoscroll,
             onChordClick = onTextClick,
-            modifier = Modifier.fillParentMaxHeight().fillMaxWidth()
+            modifier = Modifier.height(columns.viewportHeight).fillMaxWidth()
                 .padding(bottom = columns.pinnedHeight + columns.bottomInset).nestedScroll(columns.scrollHeader).then(backToReading),
             currentBlockIndex = currentChord?.blockIndex,
             currentChordOffset = currentChord?.charOffset,

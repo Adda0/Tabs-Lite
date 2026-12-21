@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,7 +30,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,14 +113,19 @@ fun TabSummary(
                     onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    TextField(
-                        value = currentTabId?.let(versionLabels::get) ?: stringResource(R.string.tab_version_number, version),
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
-                        colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                        modifier = Modifier.tvFieldKeys { versionDropdownExpanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    )
+                    TextButton(
+                        onClick = { versionDropdownExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp).tvFieldKeys { versionDropdownExpanded = true }
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                    ) {
+                        Text(
+                            currentTabId?.let(versionLabels::get) ?: stringResource(R.string.tab_version_number, version),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded)
+                    }
                     ExposedDropdownMenu(
                         expanded = versionDropdownExpanded,
                         onDismissRequest = { versionDropdownExpanded = false }
@@ -157,7 +163,7 @@ fun TabSummary(
                         }
                     }
                 }
-                belowVersions?.invoke(Modifier.fillMaxWidth().padding(top = 8.dp))
+                belowVersions?.invoke(Modifier.fillMaxWidth())
             }
         }
     }

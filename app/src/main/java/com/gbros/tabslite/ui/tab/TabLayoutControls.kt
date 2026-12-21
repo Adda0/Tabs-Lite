@@ -75,11 +75,11 @@ internal fun TabStepper(
     valueModifier: Modifier = Modifier,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onDecrease, enabled = decreaseEnabled, modifier = Modifier.size(36.dp)) {
+        Text(value, modifier = valueModifier, style = MaterialTheme.typography.bodySmall)
+        IconButton(onClick = onDecrease, enabled = decreaseEnabled, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Default.Remove, contentDescription = stringResource(decrease))
         }
-        Text(value, modifier = valueModifier, style = MaterialTheme.typography.titleSmall)
-        IconButton(onClick = onIncrease, enabled = increaseEnabled, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onIncrease, enabled = increaseEnabled, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Default.Add, contentDescription = stringResource(increase))
         }
     }

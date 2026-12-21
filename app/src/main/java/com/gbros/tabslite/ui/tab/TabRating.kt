@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,9 +21,8 @@ import com.gbros.tabslite.ui.common.RatingPicker
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Stars to give the tab your own rating (or a prompt to sign in to rate). Shown after the tab's
- * content, once the user has seen the whole tab. If the label and stars don't fit on one line, the
- * stars wrap below the label.
+ * Stars to give the tab your own rating (or a prompt to sign in to rate), in the rating dialog.
+ * If the label and stars don't fit on one line, the stars wrap below the label.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +57,21 @@ fun TabRating(
             }
         }
     }
+}
+
+@Composable
+internal fun TabRatingDialog(
+    myRating: Int?,
+    canRate: Boolean,
+    onRate: (stars: Int) -> Unit,
+    onSignInToRate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_close)) } },
+        text = { TabRating(myRating, canRate, onRate, onSignInToRate) },
+    )
 }
 
 @Composable @Preview(showBackground = true)

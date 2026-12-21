@@ -5,16 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,8 +89,27 @@ internal fun rememberTabForkActions(viewModel: TabViewModel): TabForkActions {
 
 /** The tab menu's display options, and saving the song to a song folder */
 @Composable
-internal fun TabForkMenuItems(state: TabUiState, actions: TabForkActions, closeMenu: () -> Unit) {
+internal fun TabForkMenuItems(
+    state: TabUiState,
+    columns: TabColumns,
+    actions: TabForkActions,
+    closeMenu: () -> Unit,
+    onRatingClick: () -> Unit,
+) {
     val fork = state.fork
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
+        ColumnCountStepper(columns.count, actions.onColumnCountChange, columns.maxColumns)
+        Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextSizeStepper(state.fontSizeSp, actions.onTextSizeStep)
+    }
+    DropdownMenuItem(
+        text = { Text(stringResource(if (fork.layout.detailsHidden) R.string.tab_show_details else R.string.tab_hide_details)) },
+        onClick = { actions.onDetailsHiddenToggled(!fork.layout.detailsHidden) },
+    )
+    if (state.showRating) DropdownMenuItem(
+        text = { Text(stringResource(R.string.tab_your_rating)) },
+        onClick = { closeMenu(); onRatingClick() },
+    )
     SongDisplayMenuItems(
         viewMode = fork.tabViewMode,
         expandReferences = fork.sectionReferencesExpanded,
@@ -112,43 +128,38 @@ internal fun TabForkMenuItems(state: TabUiState, actions: TabForkActions, closeM
     )
 }
 
-/** The layout controls, the tab's title and its tags */
+/** The tab's title and its tags */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, columns: TabColumns, actions: TabForkActions) {
-    val layout = state.fork.layout
-    FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-        ColumnCountStepper(columns.count, actions.onColumnCountChange, columns.maxColumns)
-        TextSizeStepper(state.fontSizeSp, actions.onTextSizeStep)
-        IconButton(onClick = { actions.onDetailsHiddenToggled(!layout.detailsHidden) }) {
-            Icon(
-                imageVector = if (layout.detailsHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                contentDescription = stringResource(
-                    if (layout.detailsHidden) R.string.tab_show_details_accessibility_text else R.string.tab_hide_details_accessibility_text
-                ),
-            )
-        }
-    }
-
+internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, actions: TabForkActions) {
     Text(  // Tab title
         text = title,
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         color = MaterialTheme.colorScheme.onBackground,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp)
     )
     var showEditTags by remember { mutableStateOf(false) }
     val tags = state.fork.tags
     if (tags.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            for (tag in tags) TextButton(onClick = { actions.onTagClick(tagKey(tag)) }) { Text("#$tag") }
-            TextButton(onClick = { showEditTags = true }) { Text(stringResource(R.string.tab_edit_tags)) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            for (tag in tags) TextButton(
+                onClick = { actions.onTagClick(tagKey(tag)) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) { Text("#$tag", style = MaterialTheme.typography.bodySmall) }
+            TextButton(
+                onClick = { showEditTags = true },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) { Text(stringResource(R.string.tab_edit_tags), style = MaterialTheme.typography.bodySmall) }
         }
     } else if (state.tab != null) {
-        TextButton(onClick = { showEditTags = true }) { Text(stringResource(R.string.tab_edit_tags)) }
+        TextButton(
+            onClick = { showEditTags = true },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        ) { Text(stringResource(R.string.tab_edit_tags), style = MaterialTheme.typography.bodySmall) }
     }
     if (showEditTags) {
         EditTagsDialog(tags = tags, allTags = state.fork.allTags, onConfirm = actions.onTagsChange, onDismiss = { showEditTags = false })
@@ -180,7 +191,7 @@ internal fun TabDetails(
     TabDescription(
         text = tab?.versionDescription.orEmpty(),
         key = tab?.tabId.orEmpty(),
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(bottom = 4.dp),
     )
 
     TabSummary(
