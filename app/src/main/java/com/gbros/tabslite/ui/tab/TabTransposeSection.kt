@@ -1,10 +1,8 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -55,11 +53,10 @@ internal fun TabTransposeSection(
     fun describe(steps: Int, fret: Int) = if (fret > 0) "${keyName(steps)}@$fret (${keyName(steps + fret)})" else keyName(steps)
     val favoriteHere = playingKey.favoriteKeys.any { it.sameAs(transpose, capo) }
 
-    Column(Modifier.padding(horizontal = 4.dp)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
             TabStepper(
                 value = if (writtenKey.isBlank()) stringResource(R.string.tab_transpose, transpose)
                 else stringResource(R.string.tab_transpose_chords, keyWithSteps(transpose)),
@@ -101,8 +98,6 @@ internal fun TabTransposeSection(
                     contentDescription = stringResource(if (favoriteHere) R.string.tab_transpose_favorite_remove else R.string.tab_transpose_favorite_add),
                 )
             }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(
                 selected = isSameTransposition(playingKey.originalTranspose, transpose) && writtenCapo == capo,
                 onClick = onSelectOriginal,
@@ -133,7 +128,6 @@ internal fun TabTransposeSection(
                     label = { Text(stringResource(R.string.tab_capo_suggestion, describe(suggestion.transpose, suggestion.capo), stringResource(difficulty))) },
                 )
             }
-        }
     }
 }
 

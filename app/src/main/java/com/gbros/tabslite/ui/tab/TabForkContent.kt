@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,21 +95,11 @@ internal fun rememberTabForkActions(viewModel: TabViewModel): TabForkActions {
 @Composable
 internal fun TabForkMenuItems(
     state: TabUiState,
-    columns: TabColumns,
     actions: TabForkActions,
     closeMenu: () -> Unit,
     onRatingClick: () -> Unit,
 ) {
     val fork = state.fork
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
-        ColumnCountStepper(columns.count, actions.onColumnCountChange, columns.maxColumns)
-        Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextSizeStepper(state.fontSizeSp, actions.onTextSizeStep)
-    }
-    DropdownMenuItem(
-        text = { Text(stringResource(if (fork.layout.detailsHidden) R.string.tab_show_details else R.string.tab_hide_details)) },
-        onClick = { actions.onDetailsHiddenToggled(!fork.layout.detailsHidden) },
-    )
     if (state.showRating) DropdownMenuItem(
         text = { Text(stringResource(R.string.tab_your_rating)) },
         onClick = { closeMenu(); onRatingClick() },
@@ -128,41 +122,46 @@ internal fun TabForkMenuItems(
     )
 }
 
-/** The tab's title and its tags */
+/** The layout controls, title and tags, using new rows only when they do not fit */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, actions: TabForkActions) {
-    Text(  // Tab title
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        color = MaterialTheme.colorScheme.onBackground,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-    )
+internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, columns: TabColumns, actions: TabForkActions) {
     var showEditTags by remember { mutableStateOf(false) }
-    val tags = state.fork.tags
-    if (tags.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            for (tag in tags) TextButton(
-                onClick = { actions.onTagClick(tagKey(tag)) },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            ) { Text("#$tag", style = MaterialTheme.typography.bodySmall) }
-            TextButton(
-                onClick = { showEditTags = true },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            ) { Text(stringResource(R.string.tab_edit_tags), style = MaterialTheme.typography.bodySmall) }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        ColumnCountStepper(columns.count, actions.onColumnCountChange, columns.maxColumns)
+        Text("|", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextSizeStepper(state.fontSizeSp, actions.onTextSizeStep)
+        IconButton(
+            onClick = { actions.onDetailsHiddenToggled(!state.fork.layout.detailsHidden) },
+            modifier = Modifier.size(32.dp),
+        ) {
+            Icon(
+                imageVector = if (state.fork.layout.detailsHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                contentDescription = stringResource(if (state.fork.layout.detailsHidden) R.string.tab_show_details else R.string.tab_hide_details),
+            )
         }
-    } else if (state.tab != null) {
-        TextButton(
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        for (tag in state.fork.tags) TextButton(
+            onClick = { actions.onTagClick(tagKey(tag)) },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        ) { Text("#$tag", style = MaterialTheme.typography.bodySmall) }
+        if (state.tab != null) TextButton(
             onClick = { showEditTags = true },
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         ) { Text(stringResource(R.string.tab_edit_tags), style = MaterialTheme.typography.bodySmall) }
     }
     if (showEditTags) {
-        EditTagsDialog(tags = tags, allTags = state.fork.allTags, onConfirm = actions.onTagsChange, onDismiss = { showEditTags = false })
+        EditTagsDialog(tags = state.fork.tags, allTags = state.fork.allTags, onConfirm = actions.onTagsChange, onDismiss = { showEditTags = false })
     }
 }
 
@@ -170,6 +169,7 @@ internal fun TabTitleHeader(state: TabUiState, title: AnnotatedString, actions: 
  * The tab's description, summary, chord diagrams, note and key controls, unless the user hid the
  * details
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TabDetails(
     state: TabUiState,
@@ -188,57 +188,54 @@ internal fun TabDetails(
     val tab = state.tab
     val hasChords = state.hasChords
     val playingKey = state.fork.playingKey
-    TabDescription(
-        text = tab?.versionDescription.orEmpty(),
-        key = tab?.tabId.orEmpty(),
-        modifier = Modifier.padding(bottom = 4.dp),
-    )
-
-    TabSummary(
-        difficulty = tab?.difficulty.orEmpty(),
-        tuning = tab?.tuning.orEmpty(),
-        capo = playingKey.capo,
-        key = playingKey.writtenKey,
-        soundingKey = playingKey.writtenKey.takeIf { hasChords && it.isNotBlank() }?.let {
-            shownKey(it, state.transpose + playingKey.capo, state.chords.useFlats, state.chords.chordNotation)
-        }.orEmpty(),
-        version = tab?.version ?: 0,
-        currentTabId = tab?.tabId,
-        songVersions = state.songVersions,
-        onNavigateToTabById = onNavigateToTabByTabId,
-        belowVersions = if (hasChords) {
-            { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = onSimplifyClick, modifier = modifier) }
-        } else null,
-    )
-    SongHeaderDiagrams(layout, state.chords, onChordClick)
-
-    val note = state.myNote
-    if (state.canEditNote && state.noteState == NoteState.Failed) {
-        // not "no note": one may be there, which a new note would replace
-        NoteLoadFailed(onRetry = onRetryNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-    } else if (note != null && state.canEditNote) {
-        TabNote(
-            note = note,
-            onClick = onNoteClick,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        TabDescription(text = tab?.versionDescription.orEmpty(), key = tab?.tabId.orEmpty())
+        TabSummary(
+            difficulty = tab?.difficulty.orEmpty(),
+            tuning = tab?.tuning.orEmpty(),
+            capo = playingKey.capo,
+            key = playingKey.writtenKey,
+            soundingKey = playingKey.writtenKey.takeIf { hasChords && it.isNotBlank() }?.let {
+                shownKey(it, state.transpose + playingKey.capo, state.chords.useFlats, state.chords.chordNotation)
+            }.orEmpty(),
+            version = tab?.version ?: 0,
+            currentTabId = tab?.tabId,
+            songVersions = state.songVersions,
+            onNavigateToTabById = onNavigateToTabByTabId,
+            belowVersions = if (hasChords) {
+                { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = onSimplifyClick, modifier = modifier) }
+            } else null,
         )
-    }
+        SongHeaderDiagrams(layout, state.chords, onChordClick)
 
-    if (hasChords) {
-        TabTransposeSection(
-            transpose = state.transpose,
-            playingKey = playingKey,
-            useFlats = state.chords.useFlats,
-            notation = state.chords.chordNotation,
-            onTransposeResetClick = onTransposeResetClick,
-            onTransposeUpClick = onTransposeUpClick,
-            onTransposeDownClick = onTransposeDownClick,
-            onCapoStep = actions.onCapoStep,
-            onToggleFavoriteKey = actions.onToggleFavoriteKey,
-            onSelectFavoriteKey = actions.onSelectFavoriteKey,
-            onSelectOriginal = actions.onSelectOriginalKey,
-            onSelectSuggestion = actions.onSelectCapoSuggestion,
-        )
+        val note = state.myNote
+        if (state.canEditNote && state.noteState == NoteState.Failed) {
+            // not "no note": one may be there, which a new note would replace
+            NoteLoadFailed(onRetry = onRetryNote)
+        } else if (note != null && state.canEditNote) {
+            TabNote(note = note, onClick = onNoteClick)
+        }
+
+        if (hasChords) {
+            TabTransposeSection(
+                transpose = state.transpose,
+                playingKey = playingKey,
+                useFlats = state.chords.useFlats,
+                notation = state.chords.chordNotation,
+                onTransposeResetClick = onTransposeResetClick,
+                onTransposeUpClick = onTransposeUpClick,
+                onTransposeDownClick = onTransposeDownClick,
+                onCapoStep = actions.onCapoStep,
+                onToggleFavoriteKey = actions.onToggleFavoriteKey,
+                onSelectFavoriteKey = actions.onSelectFavoriteKey,
+                onSelectOriginal = actions.onSelectOriginalKey,
+                onSelectSuggestion = actions.onSelectCapoSuggestion,
+            )
+        }
     }
 }
 

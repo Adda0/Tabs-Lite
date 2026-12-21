@@ -916,7 +916,7 @@ fun TabScreen(
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 monospace = state.fontStyle == FontStyle.Mono,
                 onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
-                displayOptions = { closeMenu -> TabForkMenuItems(state, columns, forkActions, closeMenu, onRatingClick = { showRatingDialog = true }) },
+                displayOptions = { closeMenu -> TabForkMenuItems(state, forkActions, closeMenu, onRatingClick = { showRatingDialog = true }) },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true
@@ -929,7 +929,7 @@ fun TabScreen(
                 showNote = state.showNote,
             ) }
 
-            TabTitleHeader(state, title = titleBuilder, actions = forkActions)
+            TabTitleHeader(state, title = titleBuilder, columns = columns, actions = forkActions)
             if (playlist != null) {
                 TabPlaylistNavigation(
                     title = playlist.title,

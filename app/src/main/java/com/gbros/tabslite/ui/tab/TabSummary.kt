@@ -3,6 +3,8 @@ package com.gbros.tabslite.ui.tab
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -51,7 +52,7 @@ import com.gbros.tabslite.ui.common.tabVersionLabels
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TabSummary(
     difficulty: String,
@@ -66,32 +67,23 @@ fun TabSummary(
     songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit,
     /**
-     * Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing
+     * Shown beside the version dropdown (the simplify chords button), or null for nothing
      */
     belowVersions: (@Composable (Modifier) -> Unit)? = null,
     soundingKey: String = "",
 ) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .windowInsetsPadding(
-                WindowInsets(
-                    left = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(
-                        LayoutDirection.Ltr
-                    ),
-                    right = WindowInsets.safeContent.asPaddingValues().calculateEndPadding(
-                        LayoutDirection.Ltr
-                    )
-                )
+    FlowRow(
+        modifier = Modifier.windowInsetsPadding(
+            WindowInsets(
+                left = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LayoutDirection.Ltr),
+                right = WindowInsets.safeContent.asPaddingValues().calculateEndPadding(LayoutDirection.Ltr),
             )
-            .fillMaxWidth(),
+        ),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row (
-            modifier = Modifier
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
             Text(
                 text = listOfNotNull(
                     difficulty.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_difficulty, it) },
@@ -101,17 +93,13 @@ fun TabSummary(
                     key.takeIf(String::isNotBlank)?.let { stringResource(R.string.tab_key, it) },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
             )
-            Column(modifier = Modifier
-                .width(160.dp)
-                .padding(start = 8.dp)) {
+            Column {
                 // versions dropdown to switch versions of this song
                 val versionLabels = tabVersionLabels(songVersions)
                 ExposedDropdownMenuBox(
                     expanded = versionDropdownExpanded,
                     onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextButton(
                         onClick = { versionDropdownExpanded = true },
@@ -163,9 +151,8 @@ fun TabSummary(
                         }
                     }
                 }
-                belowVersions?.invoke(Modifier.fillMaxWidth())
             }
-        }
+            belowVersions?.invoke(Modifier)
     }
 }
 
