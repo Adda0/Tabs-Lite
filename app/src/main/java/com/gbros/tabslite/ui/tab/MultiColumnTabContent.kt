@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -25,7 +26,7 @@ internal class MultiColumnAutoscroll {
     var fixedColumnsProgress = 0f
 }
 
-private data class ColumnBlock(val index: Int, val block: TabContentBlock, val offset: Int = 0) {
+internal data class ColumnBlock(val index: Int, val block: TabContentBlock, val offset: Int = 0) {
     fun splitAt(end: Int): Pair<ColumnBlock, ColumnBlock> {
         val content = block.content
         val next = end + if (content.text.startsWith("\r\n", end)) 2 else 1
@@ -33,6 +34,25 @@ private data class ColumnBlock(val index: Int, val block: TabContentBlock, val o
             copy(block = block.copy(content = content.slice(next, content.length), spaceBefore = false), offset = offset + next)
     }
 }
+
+internal fun List<TabContentBlock>.toColumnBlocks(): List<ColumnBlock> = mapIndexed { index, block -> ColumnBlock(index, block) }
+
+/** The space between columns of a [maxWidth] split into [columnCount] */
+internal fun Density.columnGap(maxWidth: Int, columnCount: Int): Int = minOf(8.dp.roundToPx(), (maxWidth / columnCount) / 4)
+
+/** Splits [blocks] into [columnCount] columns of [height], as [MultiColumnTabContent] shows them */
+internal fun partitionTabColumns(blocks: List<ColumnBlock>, columnCount: Int, height: Int, heightOf: (ColumnBlock) -> Int) =
+    partitionMultiColumn(
+        blocks = blocks,
+        columnCount = columnCount,
+        columnHeight = height,
+        heightOf = heightOf,
+        lineEnds = { entry ->
+            val text = entry.block.content.text
+            text.indices.filter { text[it] == '\n' }.map { if (it > 0 && text[it - 1] == '\r') it - 1 else it }
+        },
+        splitAt = ColumnBlock::splitAt,
+    )
 
 private fun TabText.slice(from: Int, to: Int): TabText = TabText(
     text = text.substring(from, to),
@@ -60,32 +80,22 @@ internal fun MultiColumnTabContent(
     currentChordOffset: Int? = null,
     onTextTap: ((blockIndex: Int, charOffset: Int) -> Unit)? = null,
 ) {
-    val indexed = remember(blocks) { blocks.mapIndexed { index, block -> ColumnBlock(index, block) } }
+    val indexed = remember(blocks) { blocks.toColumnBlocks() }
     val activeBlock by rememberUpdatedState(currentBlockIndex)
     val activeOffset by rememberUpdatedState(currentChordOffset)
     val textTap by rememberUpdatedState(onTextTap)
     val chordClick by rememberUpdatedState(onChordClick)
     SubcomposeLayout(modifier.clipToBounds()) { constraints ->
-        val gap = minOf(8.dp.roundToPx(), (constraints.maxWidth / columnCount) / 4)
+        val gap = columnGap(constraints.maxWidth, columnCount)
         val contentWidth = constraints.maxWidth - gap * (columnCount - 1)
         val width = contentWidth / columnCount
         val height = constraints.maxHeight
         var measureIndex = 0
-        val partition = partitionMultiColumn(
-            blocks = indexed,
-            columnCount = columnCount,
-            columnHeight = height,
-            heightOf = { entry ->
-                subcompose("measure-${measureIndex++}") {
-                    TabContentBlockView(block = entry.block, fontSizeSp = fontSizeSp, fontStyle = fontStyle, notation = notation, onChordClick = {})
-                }.single().measure(Constraints(maxWidth = width)).height
-            },
-            lineEnds = { entry ->
-                val text = entry.block.content.text
-                text.indices.filter { text[it] == '\n' }.map { if (it > 0 && text[it - 1] == '\r') it - 1 else it }
-            },
-            splitAt = ColumnBlock::splitAt,
-        )
+        val partition = partitionTabColumns(indexed, columnCount, height) { entry ->
+            subcompose("measure-${measureIndex++}") {
+                TabContentBlockView(block = entry.block, fontSizeSp = fontSizeSp, fontStyle = fontStyle, notation = notation, onChordClick = {})
+            }.single().measure(Constraints(maxWidth = width)).height
+        }
         autoscroll.fixedColumnsHeight = partition.fixedColumnsHeight
         val columns = partition.columns.mapIndexed { index, entries ->
             val last = index == columnCount - 1
