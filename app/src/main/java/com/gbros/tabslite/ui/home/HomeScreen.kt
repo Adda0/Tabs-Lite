@@ -65,6 +65,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.LocalRequestedHomePage
@@ -108,6 +109,8 @@ data object HomeRoute
 private val NAVIGATION_RAIL_WIDTH = 80.dp
 
 fun NavController.popUpToHome() {
+    // already there: popping nothing would open a second home screen over it
+    if (currentDestination?.hasRoute<HomeRoute>() == true) return
     if (!popBackStack(route = HomeRoute, inclusive = false)) {
         // fallback if home wasn't on the back stack
         navigate(HomeRoute)
