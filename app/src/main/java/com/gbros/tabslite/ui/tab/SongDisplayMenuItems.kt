@@ -1,8 +1,10 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -23,6 +25,8 @@ internal fun SongDisplayMenuItems(
     viewMode: TabViewMode,
     expandReferences: Boolean,
     chordHints: Boolean,
+    /** Chord hints are shown because autoscroll follows chords, so the toggle can't hide them */
+    chordHintsForFollowing: Boolean,
     onViewModeSelected: (TabViewMode) -> Unit,
     onExpandReferencesToggled: (Boolean) -> Unit,
     onChordHintsToggled: (Boolean) -> Unit,
@@ -31,7 +35,12 @@ internal fun SongDisplayMenuItems(
     onBlankLinesHiddenToggled: (Boolean) -> Unit,
 ) {
     DisplayToggle(R.string.tab_expand_section_references, expandReferences, onExpandReferencesToggled)
-    DisplayToggle(R.string.tab_chord_hints, chordHints, onChordHintsToggled)
+    DisplayToggle(
+        R.string.tab_chord_hints,
+        chordHints,
+        onChordHintsToggled,
+        note = if (chordHintsForFollowing) R.string.tab_chord_hints_following else null,
+    )
     DisplayToggle(R.string.tab_header_diagrams, layout.headerDiagramsShown, onHeaderDiagramsToggled)
     DisplayToggle(R.string.tab_hide_blank_lines, layout.blankLinesHidden, onBlankLinesHiddenToggled)
     HorizontalDivider()
@@ -51,11 +60,19 @@ internal fun SongDisplayMenuItems(
 }
 
 @Composable
-private fun DisplayToggle(@StringRes label: Int, checked: Boolean, onToggle: (Boolean) -> Unit) {
+private fun DisplayToggle(@StringRes label: Int, checked: Boolean, onToggle: (Boolean) -> Unit, @StringRes note: Int? = null) {
+    // a note says why the toggle can't be changed
+    val enabled = note == null
     DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        trailingIcon = { Switch(checked = checked, onCheckedChange = null) },
+        text = {
+            Column {
+                Text(stringResource(label))
+                if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        trailingIcon = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         onClick = { onToggle(!checked) },
+        enabled = enabled,
         modifier = Modifier.semantics {
             role = Role.Switch
             toggleableState = ToggleableState(checked)

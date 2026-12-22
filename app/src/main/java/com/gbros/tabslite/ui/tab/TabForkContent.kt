@@ -111,6 +111,7 @@ internal fun TabForkMenuItems(
         viewMode = fork.tabViewMode,
         expandReferences = fork.sectionReferencesExpanded,
         chordHints = fork.chordHintsShown,
+        chordHintsForFollowing = fork.chordHintsForFollowing,
         onViewModeSelected = actions.onTabViewModeSelected,
         onExpandReferencesToggled = actions.onSectionReferencesExpandedToggled,
         onChordHintsToggled = actions.onChordHintsToggled,

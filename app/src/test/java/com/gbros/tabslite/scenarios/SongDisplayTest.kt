@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.Edition
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.testing.TestApp
@@ -56,5 +57,36 @@ class SongDisplayTest {
         val followed = shown.chordSequence.events
         assertEquals(listOf("C#", "C#"), followed.map { it.name })
         assertEquals(hintBlock to hint.start, followed.last().let { it.blockIndex to it.charOffset })
+    }
+
+    @Test
+    fun followingChordsShowsTheHintsToFollow() = app.scenario {
+        val content = "[tab]1. {ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]\n\n2. Times Square can't\nshine as bright as you"
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", content = content).tabId)
+        assertEquals(listOf("C", "G", "Am", "F"), tab.state.shown().chordSequence.events.map { it.name })
+        assertFalse(tab.state.shown().fork.chordHintsShown)
+
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        val following = tab.state.shown()
+        assertEquals(listOf("C", "G", "Am", "F", "C", "G", "Am", "F"), following.chordSequence.events.map { it.name })
+        assertEquals(4, following.content.sumOf { block -> block.content.chords.count { it.hint } })
+        assertTrue(following.fork.chordHintsShown)
+        assertTrue(following.fork.chordHintsForFollowing)
+
+        // without the microphone it scrolls by time, and the hints go with following
+        tab.tapAutoscroll()
+        tab.answerMicrophoneRequest(allow = false)
+        settle()
+        val refused = tab.state.shown()
+        assertEquals(AutoscrollMode.Timed, refused.autoscroll.mode)
+        assertEquals(4, refused.chordSequence.events.size)
+        assertFalse(refused.fork.chordHintsShown)
+
+        tab.chooseAutoscrollMode(AutoscrollMode.Timed)
+        tab.setChordHints(true)
+        settle()
+        assertTrue(tab.state.shown().fork.chordHintsShown)
+        assertFalse(tab.state.shown().fork.chordHintsForFollowing)
     }
 }

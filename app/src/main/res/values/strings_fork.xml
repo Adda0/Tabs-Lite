@@ -24,6 +24,7 @@
 
     <string name="tab_expand_section_references" translation_description="Tab menu toggle: a later bare section label like R: shows that section again in full">Repeat sections in full</string>
     <string name="tab_chord_hints" translation_description="Tab menu toggle: show approximate chords copied from earlier verses and choruses">Chord hints on later verses</string>
+    <string name="tab_chord_hints_following" translation_description="Under the chord hints toggle, which is on and can't be turned off while autoscroll follows the chords being played">Shown while following chords</string>
     <string name="tab_view_mode_normal" translation_description="Tab menu choice: show the song as written, lyrics with chords">Chords and lyrics</string>
     <string name="tab_view_mode_lyrics_only" translation_description="Tab menu choice: show only the lyrics, for singing">Lyrics only</string>
     <string name="tab_view_mode_chord_map" translation_description="Tab menu choice: show one line per section with the chords it is played with">Chord map</string>

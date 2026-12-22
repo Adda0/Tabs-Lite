@@ -56,7 +56,10 @@ data class TabForkUiState(
     val tags: List<String> = emptyList(),
     val allTags: List<String> = emptyList(),
     val sectionReferencesExpanded: Boolean = ForkSettings().expandSectionReferences,
+    /** Whether chord hints are shown: chosen, or while autoscroll follows chords ([chordHintsForFollowing]) */
     val chordHintsShown: Boolean = ForkSettings().chordHints,
+    /** Chord hints are shown because autoscroll follows chords, which follows them too; they can't be hidden then */
+    val chordHintsForFollowing: Boolean = false,
     val tabViewMode: TabViewMode = ForkSettings().tabViewMode,
     val layout: TabLayoutUiState = TabLayoutUiState(),
     val playingKey: TabPlayingKeyUiState = TabPlayingKeyUiState(),
@@ -83,7 +86,9 @@ internal data class TabDisplayOptions(
     val viewMode: TabViewMode,
     val hideBlankLines: Boolean,
 ) {
-    constructor(settings: ForkSettings) : this(settings.expandSectionReferences, settings.chordHints, settings.tabViewMode, settings.hideBlankLines)
+    /** Chord hints are also shown while autoscroll follows chords, so verses written without chords can be followed */
+    constructor(settings: ForkSettings, followingChords: Boolean) :
+        this(settings.expandSectionReferences, settings.chordHints || followingChords, settings.tabViewMode, settings.hideBlankLines)
 
     /** Before transposing */
     fun prepare(content: String): String = displayedContent(content, expandReferences = expandReferences, chordHints = chordHints)
@@ -122,6 +127,8 @@ class TabForkController internal constructor(
     private val source: StateFlow<TabViewModel.Source?>,
     /** The transposition and capo the user set on the screen, if they did */
     keyEdits: Flow<Pair<Int?, Int?>>,
+    /** Whether autoscroll is set to follow chords and can listen */
+    followingChords: Flow<Boolean>,
     private val host: TabForkHost,
 ) {
     /** The favorite keys the user set on this screen, shown at once while they're saved */
@@ -153,6 +160,12 @@ class TabForkController internal constructor(
         )
     }.distinctUntilChanged()
 
+    private val viewSettings = combine(settings.settings, followingChords.distinctUntilChanged(), ::Pair)
+
+    /** How the song's text is shown */
+    internal val displayOptions: Flow<TabDisplayOptions> =
+        viewSettings.map { (settings, following) -> TabDisplayOptions(settings.fork, following) }.distinctUntilChanged()
+
     private val keyInfo = source.map { current ->
         val tab = current?.tab
         tab?.tonalityName.orEmpty() to tab?.content.orEmpty()
@@ -177,13 +190,14 @@ class TabForkController internal constructor(
         )
     }.distinctUntilChanged()
 
-    internal val state: Flow<TabForkUiState> = combine(tags, settings.settings, layout, playingKey, autoscrollResets) { (tags, allTags), settings, layout, playingKey, resets ->
+    internal val state: Flow<TabForkUiState> = combine(tags, viewSettings, layout, playingKey, autoscrollResets) { (tags, allTags), (settings, following), layout, playingKey, resets ->
         TabForkUiState(
             localFirst = localFirst,
             tags = tags,
             allTags = allTags,
             sectionReferencesExpanded = settings.fork.expandSectionReferences,
-            chordHintsShown = settings.fork.chordHints,
+            chordHintsShown = settings.fork.chordHints || following,
+            chordHintsForFollowing = following,
             tabViewMode = settings.fork.tabViewMode,
             layout = layout,
             playingKey = playingKey,

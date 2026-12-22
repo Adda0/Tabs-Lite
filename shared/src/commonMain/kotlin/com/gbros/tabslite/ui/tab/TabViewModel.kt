@@ -858,6 +858,9 @@ class TabViewModel(
         tempoLineHeightPx = tempoLineHeightPx,
         source = source,
         keyEdits = screen.map { it.localTranspose to it.localCapo },
+        followingChords = combine(settings.observe { it.autoscrollMode }, screen.map { it.microphoneUnavailable }) { mode, unavailable ->
+            audioInput != null && mode == AutoscrollMode.FollowChords && !unavailable
+        },
         host = object : TabForkHost {
             override fun transpose() = currentTranspose()
             override fun capo() = currentCapo()
@@ -918,7 +921,7 @@ class TabViewModel(
         combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
             if (phone != null) phone.profile else settings.chordProfile(isPlus)
         }.distinctUntilChanged(),
-        settings.observe { it.chordNotation to TabDisplayOptions(it.fork) },
+        combine(settings.observe { it.chordNotation }, fork.displayOptions, ::Pair),
     ) { source, localTranspose, useFlats, simplify, (notation, display) ->
         ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation, display)
     }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation, display) ->
