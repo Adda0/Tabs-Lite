@@ -18,6 +18,7 @@ object ForkPreference {
     const val HIDE_BLANK_LINES: String = "HIDE_BLANK_LINES"
     const val FULL_SCREEN_LAYOUT: String = "FULL_SCREEN_LAYOUT"
     const val FIT_TO_SCREEN_ON_OPEN: String = "FIT_TO_SCREEN_ON_OPEN"
+    const val CLICK_SOUNDS: String = "CLICK_SOUNDS"
 
     /** SAF grants belong to this install; backup restores cannot reuse them. */
     const val LOCAL_IMPORT_FOLDER_URIS: String = "LOCAL_IMPORT_FOLDER_URI"
@@ -42,6 +43,8 @@ data class ForkSettings(
     val fullScreenLayout: Boolean = true,
     /** Each song opens at the largest text size that shows all of it at once */
     val fitToScreenOnOpen: Boolean = false,
+    /** Pressing a button plays the system's click sound, when the system has touch sounds on */
+    val clickSounds: Boolean = true,
 ) {
     companion object {
         fun fromPreferences(values: Map<String, String>): ForkSettings {
@@ -63,6 +66,7 @@ data class ForkSettings(
                     ?: defaults.fullScreenLayout,
                 fitToScreenOnOpen = values[ForkPreference.FIT_TO_SCREEN_ON_OPEN]?.toBooleanStrictOrNull()
                     ?: defaults.fitToScreenOnOpen,
+                clickSounds = values[ForkPreference.CLICK_SOUNDS]?.toBooleanStrictOrNull() ?: defaults.clickSounds,
             )
         }
 
@@ -94,3 +98,4 @@ suspend fun SettingsRepository.setFullScreenLayout(fullScreen: Boolean) =
     save(ForkPreference.FULL_SCREEN_LAYOUT, fullScreen.toString())
 suspend fun SettingsRepository.setFitToScreenOnOpen(fit: Boolean) =
     save(ForkPreference.FIT_TO_SCREEN_ON_OPEN, fit.toString())
+suspend fun SettingsRepository.setClickSounds(play: Boolean) = save(ForkPreference.CLICK_SOUNDS, play.toString())

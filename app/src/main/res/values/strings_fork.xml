@@ -93,6 +93,8 @@
     <string name="app_setting_full_screen_layout_description">Song lists and songs each fill the screen. Turn off to show a song beside its list and the pages in a side rail on wide screens.</string>
     <string name="app_setting_fit_to_screen">Fit songs to the screen</string>
     <string name="app_setting_fit_to_screen_description">Each song opens with the largest text that shows all of it at once, in its columns and with the chords as they are shown.</string>
+    <string name="app_setting_click_sounds" translation_description="Title of the setting that turns off the click sound buttons make when pressed">Click sounds</string>
+    <string name="app_setting_click_sounds_description" translation_description="Description of the Click sounds setting">Play the system\'s click sound when a button or song is pressed. It only plays when the device\'s touch sounds are on.</string>
     <string name="shortcut_group_navigation" translation_description="Heading in the list of keyboard shortcuts above those that work on every screen: going back, opening the home screen\'s pages and the settings">Navigation</string>
     <string name="keyboard_shortcuts_title" translation_description="Title of the list of keyboard shortcuts, the main menu item that opens it, and its own entry in the list">Keyboard shortcuts</string>
     <string name="key_ctrl" translation_description="The Ctrl key, as printed on keyboards, in the list of keyboard shortcuts">Ctrl</string>

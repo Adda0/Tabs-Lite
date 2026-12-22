@@ -25,4 +25,11 @@ class ForkSettingsTest {
         assertEquals(true, Settings.fromPreferences(mapOf("FIT_TO_SCREEN_ON_OPEN" to "true")).fork.fitToScreenOnOpen)
         assertEquals(false, Settings.fromPreferences(mapOf("FIT_TO_SCREEN_ON_OPEN" to "other")).fork.fitToScreenOnOpen)
     }
+
+    @Test
+    fun clickSoundsAreOnUnlessTurnedOff() {
+        assertEquals(true, Settings.fromPreferences(emptyMap()).fork.clickSounds)
+        assertEquals(false, Settings.fromPreferences(mapOf("CLICK_SOUNDS" to "false")).fork.clickSounds)
+        assertEquals(true, Settings.fromPreferences(mapOf("CLICK_SOUNDS" to "other")).fork.clickSounds)
+    }
 }

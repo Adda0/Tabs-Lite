@@ -113,6 +113,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             localSongSettings = {
                 FitToScreenSetting(appContainer.settings)
                 FullScreenLayoutSetting(appContainer.settings)
+                ClickSoundsSetting(appContainer.settings)
                 LocalSongSettings(appContainer.localSongFiles)
             },
             onExportAppData = exportAppData::launch,

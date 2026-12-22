@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.ForkSettings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.setClickSounds
 import com.gbros.tabslite.data.setFitToScreenOnOpen
 import com.gbros.tabslite.data.setFullScreenLayout
 import com.gbros.tabslite.ui.common.rememberFullScreenLayout
@@ -56,6 +57,23 @@ fun FitToScreenSetting(settings: SettingsRepository, modifier: Modifier = Modifi
         description = stringResource(R.string.app_setting_fit_to_screen_description),
         checked = fit,
         onCheckedChange = { scope.launch { settings.setFitToScreenOnOpen(it) } },
+        modifier = modifier,
+    )
+}
+
+/**
+ * Whether pressing a button plays the system's click sound
+ */
+@Composable
+fun ClickSoundsSetting(settings: SettingsRepository, modifier: Modifier = Modifier) {
+    val setting = remember(settings) { settings.observe { it.fork.clickSounds } }
+    val play by setting.collectAsState(initial = ForkSettings().clickSounds)
+    val scope = rememberCoroutineScope()
+    SwitchSetting(
+        title = stringResource(R.string.app_setting_click_sounds),
+        description = stringResource(R.string.app_setting_click_sounds_description),
+        checked = play,
+        onCheckedChange = { scope.launch { settings.setClickSounds(it) } },
         modifier = modifier,
     )
 }

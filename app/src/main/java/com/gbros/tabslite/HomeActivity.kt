@@ -24,6 +24,7 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.focusRing
 import com.gbros.tabslite.utilities.isTelevision
 import com.gbros.tabslite.utilities.keyboardNavigation
+import com.gbros.tabslite.ui.common.ClickSounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,7 +125,7 @@ class HomeActivity : FragmentActivity() {
                         ) {
                             // text straight on the background, which would be black in the dark theme too
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                                TabsLiteNavGraph(newIntentsFlow)
+                                ClickSounds(appContainer.settings) { TabsLiteNavGraph(newIntentsFlow) }
                             }
                         }
                     }
