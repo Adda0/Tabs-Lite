@@ -23,6 +23,14 @@ import, and edit your own tabs, and keep personal notes and ratings on your devi
   Full-screen layout switch in Advanced settings brings upstream's list-detail panes, navigation
   rail and narrowed lists back. Screens read it through `LocalFullScreenLayout`
   (`ui/common/FullScreenLayout.kt`).
+- Keyboards work beyond upstream's tab shortcuts and Ctrl+F (for tablets, and desktops running the
+  app in Waydroid): Escape and Alt+← go back, Ctrl+1 to Ctrl+5 open the home pages, Ctrl+, the main
+  menu, and Ctrl+/ or ? lists the shortcuts (also in the main menu while a keyboard is connected).
+  A ring marks the control that Tab and the arrows select, and Enter presses it; while keys move
+  the focus, the home screen composes only the page shown. The shortcuts are in
+  `utilities/AppKeyboardShortcuts.kt`, reached from `RootNavHost` and `HomeScreen`.
+- The Click sounds switch in Advanced settings silences the system click sound that Compose's
+  buttons play (`ui/common/ClickSounds.kt`, around the whole app in `HomeActivity`).
 
 ## Keeping rebases cheap
 
