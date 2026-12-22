@@ -107,13 +107,13 @@ class TabContentTest {
     }
 
     @Test
-    fun notationAndHintsAreShownButNotPinnedOrFollowed() {
+    fun notationIsShownButNotPinnedOrFollowedAndHintsAreFollowedButNotPinned() {
         val content = TabContent("[tab]He{ch:(Hmi)}{nt:G}{ch~:Dm}llo[/tab]")
         val text = content.contentBlocks.single().content
         assertEquals("Hello", text.text)
         assertEquals(listOf("(Hmi)", "G", "Dm"), text.chords.map { it.chord })
         assertEquals(setOf("Bm"), content.chords)
-        assertEquals(listOf("Bm"), ChordSequence.from(content.contentBlocks).events.map { it.name })
+        assertEquals(listOf("Bm", "Dm"), ChordSequence.from(content.contentBlocks).events.map { it.name })
     }
 }
 

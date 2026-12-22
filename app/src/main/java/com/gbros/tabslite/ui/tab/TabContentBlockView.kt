@@ -256,7 +256,7 @@ private fun ChordAnnotatedText(
             )
 
             for (annotation in chordAnnotations) {
-                val highlighted = !annotation.notation && !annotation.hint && annotation.start == highlightedChordOffset
+                val highlighted = !annotation.notation && annotation.start == highlightedChordOffset
                 ChordButton(
                     text = annotation.display(notation),
                     fontFamily = textStyle.fontFamily,

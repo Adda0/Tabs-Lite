@@ -39,17 +39,22 @@ class SongDisplayTest {
     }
 
     @Test
-    fun hintsTransposeWithoutAddingAChordToFollow() = app.scenario {
+    fun hintsTransposeAndAreFollowed() = app.scenario {
         val song = backend.addTab(songName = "Verses", content = "[tab]1. {ch:C}First verse[/tab]\n\n2. Later verse")
         val tab = newTabScreen(song.tabId)
         assertFalse(tab.state.shown().content.any { block -> block.content.chords.any { it.hint } })
+        assertEquals(1, tab.state.shown().chordSequence.events.size)
 
         tab.setChordHints(true)
         tab.transposeUp()
         val shown = tab.state.shown()
-        val hints = shown.content.flatMap { it.content.chords }.filter { it.hint }
-        assertEquals(listOf("C#"), hints.map { it.chord })
+        val hints = shown.content.flatMapIndexed { index, block -> block.content.chords.filter { it.hint }.map { index to it } }
+        assertEquals(listOf("C#"), hints.map { it.second.chord })
         assertEquals(listOf("C#"), shown.chordNames)
-        assertEquals(1, shown.chordSequence.events.size)
+        // the later verse's copied chord is followed where it's shown
+        val (hintBlock, hint) = hints.single()
+        val followed = shown.chordSequence.events
+        assertEquals(listOf("C#", "C#"), followed.map { it.name })
+        assertEquals(hintBlock to hint.start, followed.last().let { it.blockIndex to it.charOffset })
     }
 }

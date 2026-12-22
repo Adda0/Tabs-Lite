@@ -27,8 +27,9 @@ data class ChordEvent(
 )
 
 /**
- * The chords of a tab in playing order, for following along while someone plays. Chords whose
- * names can't be understood (e.g. N.C.) are left out.
+ * The chords of a tab in playing order, for following along while someone plays, including the
+ * chord hints on verses and choruses written without chords. Chords whose names can't be
+ * understood (e.g. N.C.) are left out.
  *
  * @param events The chords in order
  * @param sectionStarts Indexes into [events] of the first chord after each section header (e.g.
@@ -81,7 +82,7 @@ class ChordSequence(
                     // a chord at the end of a line can be attached to the line break itself
                     while (annotationIndex < annotations.size && annotations[annotationIndex].start <= lineEnd) {
                         val annotation = annotations[annotationIndex++]
-                        if (!annotation.notation && !annotation.hint) lineAnnotations.add(annotation)
+                        if (!annotation.notation) lineAnnotations.add(annotation)
                     }
 
                     if (lineAnnotations.isEmpty() && TabMarkupSyntax.sectionName(text.substring(lineStart, lineEnd)) != null) {
