@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.tab.ChordSpan
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabMarkupSyntax
 import com.gbros.tabslite.data.tab.TabText
+import com.gbros.tabslite.data.tab.opensLabelledSection
 
 /**
  * One chord in a tab, in the order it's played
@@ -85,7 +86,9 @@ class ChordSequence(
                         if (!annotation.notation) lineAnnotations.add(annotation)
                     }
 
-                    if (lineAnnotations.isEmpty() && TabMarkupSyntax.sectionName(text.substring(lineStart, lineEnd)) != null) {
+                    val line = text.substring(lineStart, lineEnd)
+                    // a songbook label (`R:`, `2.`) opens a section even with chords on its line
+                    if (lineAnnotations.isEmpty() && TabMarkupSyntax.sectionName(line) != null || opensLabelledSection(line)) {
                         sectionPending = true
                     }
 

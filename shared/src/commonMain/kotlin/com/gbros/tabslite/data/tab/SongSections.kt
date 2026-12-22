@@ -25,6 +25,9 @@ private fun displayText(line: String): String = CHORD_MARKUP.replace(line.remove
 
 private fun labelOf(line: String): String? = SECTION_LABEL.find(displayText(line))?.groupValues?.get(1)
 
+/** Whether a line of displayed text opens a section with a label (`1.`, `R:`, `Ref:`, …) */
+internal fun opensLabelledSection(text: String): Boolean = SECTION_LABEL.containsMatchIn(text)
+
 /** Sections of one kind share a key: verses all `#`, `Ref:`/`R:` both `R`, `R2:` its own `R2` */
 private fun sectionKey(label: String): String {
     val name = label.trimEnd(':', '.').uppercase()

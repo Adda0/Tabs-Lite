@@ -114,6 +114,21 @@ class ChordFollowerTest {
     }
 
     @Test
+    fun jumpsBackToRepeatALabelledChorus() {
+        // a songbook song: the bare `R:` at the end means playing the chorus written out above again,
+        // whose first chord is in the verses too, so only its label tells it's where to go back to
+        val verse = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:C} {ch:G} {ch:F} {ch:C}"
+        val content = "1. $verse\nR: {ch:F} {ch:G} {ch:C} {ch:Am} {ch:F} {ch:G} {ch:C} {ch:C}\n2. $verse\nR:"
+        val follower = ChordFollower(sequence(content))
+        val verseChords = listOf("C", "G", "Am", "F", "C", "G", "F", "C")
+        (verseChords + listOf("F", "G", "C", "Am", "F", "G", "C", "C") + verseChords).forEach { follower.play(it, 2.0) }
+        assertEquals(23, follower.state.eventIndex)
+        follower.play("F", 2.0)
+        assertEquals(8, follower.state.eventIndex)
+        assertEquals(9, follower.play("G", 2.0))
+    }
+
+    @Test
     fun holdsThroughSilenceAndNoise() {
         val follower = ChordFollower(sequence(song))
         listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }

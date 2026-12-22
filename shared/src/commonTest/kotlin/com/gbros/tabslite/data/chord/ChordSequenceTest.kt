@@ -88,6 +88,21 @@ class ChordSequenceTest {
     }
 
     @Test
+    fun songbookLabelsStartSectionsEvenWithChordsOnTheirLine() {
+        val content = """
+            [tab]1. {ch:C}one {ch:G}two[/tab]
+            [tab]{ch:Am}three {ch:F}four[/tab]
+
+            [tab]R: {ch:F}five {ch:C}six[/tab]
+
+            Intro: {ch:Em}
+            2. {ch:C}seven {ch:G}eight
+        """.trimIndent()
+        // `Intro:` isn't a label, so the Em stays in the chorus
+        assertEquals(listOf(0, 4, 7), sequence(content).sectionStarts)
+    }
+
+    @Test
     fun findsTheChordBeingPlayedAtAPlaceInTheTab() {
         val sequence = sequence("[tab]one {ch:C}two {ch:G}three[/tab]\n[Outro]\n[tab]four {ch:F}five[/tab]\nthe end")
         val (c, g, f) = sequence.events
