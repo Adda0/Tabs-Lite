@@ -37,11 +37,13 @@ import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
 import com.gbros.tabslite.utilities.modifiers
+import com.gbros.tabslite.utilities.FocusMoveKeys
 import com.gbros.tabslite.utilities.tvFieldKeys
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -102,6 +104,7 @@ fun TabsSearchBar(
     val suggestions = state.suggestions
     var expanded by remember { mutableStateOf(false) }
     val inputFocusRequester = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
 
     // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
     OnKeyboardShortcut { event ->
@@ -153,9 +156,11 @@ fun TabsSearchBar(
                     modifier = Modifier
                         .tvFieldKeys { keyboard?.show() }
                         .focusProperties { canFocus = canFocusText }
-                        .focusRequester(inputFocusRequester),
+                        .focusRequester(inputFocusRequester)
+                        .onFocusChanged { fieldFocused = it.isFocused },
                     query = query,
-                    onQueryChange = state.onQueryChange,
+                    // typing opens the search bar too, after the field got the focus without opening it
+                    onQueryChange = { state.onQueryChange(it); if (fieldFocused) expanded = true },
                     onSearch = { q ->
                         if (q.isNotBlank()) {
                             expanded = false
@@ -164,7 +169,9 @@ fun TabsSearchBar(
                         }
                     },
                     expanded = expanded,
-                    onExpandedChange = { expanded = it },
+                    // with a keyboard, Tab and the arrows pass through the field on the way to the list: it
+                    // opens once the user types in it, rather than as soon as one of those keys gives it the focus
+                    onExpandedChange = { expand -> if (!expand || !FocusMoveKeys.movedFocusJustNow()) expanded = expand },
                     placeholder = {
                         Text(text = stringResource(id = R.string.app_action_search))
                     },

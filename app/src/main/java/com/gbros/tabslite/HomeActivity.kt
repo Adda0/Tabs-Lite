@@ -23,6 +23,7 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.focusRing
 import com.gbros.tabslite.utilities.isTelevision
+import com.gbros.tabslite.utilities.keyboardNavigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,7 +118,9 @@ class HomeActivity : FragmentActivity() {
                                 .fillMaxSize()
                                 .background(color = MaterialTheme.colorScheme.background)
                                 // a TV may cut off the edges of the picture
-                                .then(if (isTv) Modifier.padding(horizontal = 24.dp, vertical = 14.dp).focusRing(MaterialTheme.colorScheme.primary) else Modifier)
+                                .then(if (isTv) Modifier.padding(horizontal = 24.dp, vertical = 14.dp) else Modifier)
+                                // where a TV's remote or a keyboard's Tab and arrows move the focus, it's marked
+                                .focusRing(MaterialTheme.colorScheme.primary, visible = keyboardNavigation())
                         ) {
                             // text straight on the background, which would be black in the dark theme too
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {

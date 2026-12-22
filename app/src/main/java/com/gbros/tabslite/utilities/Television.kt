@@ -60,19 +60,23 @@ val LocalIsTv = compositionLocalOf { false }
  * Draw a ring around whichever control inside this has focus, so it can be seen from across a room
  * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
  * it doesn't reach (they have the theme's stronger focus tint).
+ *
+ * @param visible Whether to draw it now. Changing this keeps the focus where it is, which adding or
+ * removing the modifier wouldn't, as it's a focus target.
  */
-fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
+fun Modifier.focusRing(color: Color, visible: Boolean = true): Modifier = this then FocusRingElement(color, visible)
 
-private data class FocusRingElement(private val color: Color) : ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(color)
+private data class FocusRingElement(private val color: Color, private val visible: Boolean) : ModifierNodeElement<FocusRingNode>() {
+    override fun create() = FocusRingNode(color, visible)
 
     override fun update(node: FocusRingNode) {
         node.color = color
+        node.visible = visible
         node.invalidateDraw()
     }
 }
 
-private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode, TraversableNode {
+private class FocusRingNode(var color: Color, var visible: Boolean) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode, TraversableNode {
     override val traverseKey: Any = FocusRingNode
 
     /** Whether what has focus is marked with [noFocusRing] */
@@ -89,7 +93,7 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
     // Compose doesn't report when the focused control changes or moves (as it scrolls), so look where it
     // is before each frame that's drawn
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
-        val focused = focusTarget.getFocusedRect()
+        val focused = if (visible) focusTarget.getFocusedRect() else null
         if (focused != bounds) {
             bounds = focused
             invalidateDraw()
@@ -118,7 +122,7 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (hidden) return
+        if (hidden || !visible) return
         val bounds = bounds?.takeUnless { it.isEmpty } ?: return
         val width = 3.dp.toPx()
         // inside the control's edge, so it isn't cut off at the edge of the screen

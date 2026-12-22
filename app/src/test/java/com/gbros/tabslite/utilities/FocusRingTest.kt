@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -48,13 +51,14 @@ class FocusRingTest {
     private val page = FocusRequester()
     private lateinit var scrollTo: (Int) -> Unit
     private lateinit var view: View
+    private var ringVisible by mutableStateOf(true)
 
     private fun showControls() = compose.setContent {
         view = LocalView.current
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
         scrollTo = { scope.launch { scroll.scrollTo(it) } }
-        Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
+        Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red, ringVisible)) {
             Column(Modifier.focusRequester(page).noFocusRing().focusTarget().verticalScroll(scroll)) {
                 Box(Modifier.testTag("first").size(100.dp).focusRequester(first).focusable())
                 Box(Modifier.size(100.dp).focusRequester(second).focusable())
@@ -108,5 +112,17 @@ class FocusRingTest {
 
         compose.runOnIdle { page.requestFocus() }
         assertEquals(emptyList<Int>(), ringRows())
+    }
+
+    @Test
+    fun aHiddenRingShowsAgainAroundTheControlThatKeptTheFocus() {
+        ringVisible = false
+        showControls()
+        compose.runOnIdle { first.requestFocus() }
+        assertEquals(emptyList<Int>(), ringRows())
+
+        // as when the screen is touched, then a key moves the focus again
+        ringVisible = true
+        assertEquals(listOf(0, 1, 2, 97, 98, 99), ringRows())
     }
 }

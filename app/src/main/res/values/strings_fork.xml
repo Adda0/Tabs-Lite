@@ -101,4 +101,7 @@
     <string name="key_escape" translation_description="The Escape key, as printed on keyboards, in the list of keyboard shortcuts">Esc</string>
     <string name="key_enter" translation_description="The Enter key, as printed on keyboards, in the list of keyboard shortcuts">Enter</string>
     <string name="key_tab" translation_description="The Tab key, as printed on keyboards, in the list of keyboard shortcuts">Tab</string>
+    <string name="shortcut_focus_next" translation_description="Keyboard shortcut list entry for Tab: move the ring that marks the selected button or song to the next one">Select the next button or song</string>
+    <string name="shortcut_focus_previous" translation_description="Keyboard shortcut list entry for Shift and Tab: move the ring that marks the selected button or song to the one before">Select the previous one</string>
+    <string name="shortcut_press_focused" translation_description="Keyboard shortcut list entry for Enter: open the selected song or press the selected button">Open or press the selected one</string>
 </resources>

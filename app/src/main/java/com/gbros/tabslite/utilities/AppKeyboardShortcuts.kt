@@ -1,13 +1,17 @@
 package com.gbros.tabslite.utilities
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.KeyEvent.KEYCODE_1
 import android.view.KeyEvent.KEYCODE_COMMA
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
+import android.view.KeyEvent.KEYCODE_ENTER
 import android.view.KeyEvent.KEYCODE_ESCAPE
 import android.view.KeyEvent.KEYCODE_SLASH
+import android.view.KeyEvent.KEYCODE_TAB
 import android.view.KeyEvent.META_ALT_ON
 import android.view.KeyEvent.META_CTRL_ON
+import android.view.KeyEvent.META_SHIFT_ON
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -16,10 +20,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInputModeManager
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.KeyboardShortcutsDialog
 import com.gbros.tabslite.ui.home.HomePage
@@ -86,6 +95,9 @@ internal val appShortcutHelp = ShortcutHelpGroup(
     shortcuts = listOf(
         ShortcutHelp(R.string.generic_action_back, KEYCODE_ESCAPE, 0),
         ShortcutHelp(R.string.generic_action_back, KEYCODE_DPAD_LEFT, META_ALT_ON),
+        ShortcutHelp(R.string.shortcut_focus_next, KEYCODE_TAB, 0),
+        ShortcutHelp(R.string.shortcut_focus_previous, KEYCODE_TAB, META_SHIFT_ON),
+        ShortcutHelp(R.string.shortcut_press_focused, KEYCODE_ENTER, 0),
         ShortcutHelp(R.string.keyboard_shortcuts_title, KEYCODE_SLASH, META_CTRL_ON),
         ShortcutHelp(R.string.menu_section_settings, KEYCODE_COMMA, META_CTRL_ON),
     ) + HomePage.entries.mapIndexed { index, page -> ShortcutHelp(page.title, KEYCODE_1 + index, META_CTRL_ON) }
@@ -159,6 +171,39 @@ fun hasHardwareKeyboard(): Boolean {
 }
 
 /**
+ * Whether the focus is moved with keys now rather than by touch, so the control that has it should be
+ * marked: always on a TV, and elsewhere once a keyboard's key has moved the focus or typed (Android
+ * leaves touch mode then, until the screen is touched again)
+ */
+@Composable
+fun keyboardNavigation(): Boolean = LocalIsTv.current || LocalInputModeManager.current.inputMode == InputMode.Keyboard
+
+/**
+ * When a key last moved the focus, so a control can tell that it got the focus on the way to another
+ * rather than by being picked
+ */
+object FocusMoveKeys {
+    /** Long enough for the focus to change, whether while the key is handled or on the next frame */
+    private const val JUST_NOW_MS = 300
+
+    private var lastPressUptimeMs: Long? = null
+
+    internal fun onKeyEvent(event: KeyEvent) {
+        if (event.type != KeyEventType.KeyDown || event.modifiers.any) return
+        when (event.key) {
+            Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight ->
+                lastPressUptimeMs = event.nativeKeyEvent.eventTime
+        }
+    }
+
+    /** Whether a key that moves the focus was pressed just now */
+    fun movedFocusJustNow(): Boolean {
+        val last = lastPressUptimeMs ?: return false
+        return SystemClock.uptimeMillis() - last < JUST_NOW_MS
+    }
+}
+
+/**
  * Handle the shortcuts that work on every screen. Put it before the screens, so their own shortcuts come
  * first.
  *
@@ -175,6 +220,8 @@ fun AppKeyboardShortcuts(onOpenHomePage: (HomePage) -> Unit = {}, onOpenMainMenu
         true
     }
     OnKeyboardShortcut(whileTyping = true) { event ->
+        // Tab and the arrows that move the focus come here too, since no screen takes them
+        FocusMoveKeys.onKeyEvent(event)
         handleShortcut(event, Unit.takeIf { isEscape(event.key, event.modifiers) }) {
             // a held key repeats, which would go back through every screen
             if (event.nativeKeyEvent.repeatCount == 0) goBack()
