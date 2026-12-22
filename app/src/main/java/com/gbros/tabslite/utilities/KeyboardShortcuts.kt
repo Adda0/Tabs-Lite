@@ -111,7 +111,9 @@ object KeyboardShortcutHelp {
     /**
      * The groups to show: the app-wide shortcuts, then those of the screens showing
      */
-    fun groups(context: Context): List<KeyboardShortcutGroup> = (listOf(app) + screenGroups).map { group ->
+    internal fun shownGroups(): List<ShortcutHelpGroup> = listOf(app) + screenGroups
+
+    fun groups(context: Context): List<KeyboardShortcutGroup> = shownGroups().map { group ->
         KeyboardShortcutGroup(
             context.getString(group.title),
             group.shortcuts.map { KeyboardShortcutInfo(context.getString(it.label), it.keyCode, it.modifiers) }

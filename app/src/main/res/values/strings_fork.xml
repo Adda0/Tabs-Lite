@@ -94,4 +94,11 @@
     <string name="app_setting_fit_to_screen">Fit songs to the screen</string>
     <string name="app_setting_fit_to_screen_description">Each song opens with the largest text that shows all of it at once, in its columns and with the chords as they are shown.</string>
     <string name="shortcut_group_navigation" translation_description="Heading in the list of keyboard shortcuts above those that work on every screen: going back, opening the home screen\'s pages and the settings">Navigation</string>
+    <string name="keyboard_shortcuts_title" translation_description="Title of the list of keyboard shortcuts, the main menu item that opens it, and its own entry in the list">Keyboard shortcuts</string>
+    <string name="key_ctrl" translation_description="The Ctrl key, as printed on keyboards, in the list of keyboard shortcuts">Ctrl</string>
+    <string name="key_alt" translation_description="The Alt key, as printed on keyboards, in the list of keyboard shortcuts">Alt</string>
+    <string name="key_shift" translation_description="The Shift key, as printed on keyboards, in the list of keyboard shortcuts">Shift</string>
+    <string name="key_escape" translation_description="The Escape key, as printed on keyboards, in the list of keyboard shortcuts">Esc</string>
+    <string name="key_enter" translation_description="The Enter key, as printed on keyboards, in the list of keyboard shortcuts">Enter</string>
+    <string name="key_tab" translation_description="The Tab key, as printed on keyboards, in the list of keyboard shortcuts">Tab</string>
 </resources>

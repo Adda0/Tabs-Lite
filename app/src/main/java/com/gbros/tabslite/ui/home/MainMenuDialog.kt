@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,6 +59,8 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.utilities.KeyboardShortcutsList
+import com.gbros.tabslite.utilities.hasHardwareKeyboard
 
 /**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
@@ -140,6 +143,13 @@ fun MainMenuDialog(
                                     onClick = onNavigateToAdvancedSettings,
                                     showChevron = true
                                 )
+                                if (hasHardwareKeyboard()) {
+                                    MenuRow(
+                                        icon = Icons.Default.Keyboard,
+                                        title = stringResource(id = R.string.keyboard_shortcuts_title),
+                                        onClick = { onDismissRequest(); KeyboardShortcutsList.show() }
+                                    )
+                                }
                             }
                         }
                     }
