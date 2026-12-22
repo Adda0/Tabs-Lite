@@ -19,21 +19,21 @@ import androidx.compose.ui.input.key.KeyEvent
  * regardless of focus.
  */
 object HardwareKeyEvents {
-    internal class Handler(val onKeyEvent: (KeyEvent) -> Boolean)
+    internal class Handler(val whileTyping: Boolean = false, val onKeyEvent: (KeyEvent) -> Boolean)
 
     /** Only the main thread registers handlers and dispatches keys */
     private var handlers = emptyList<Handler>()
 
     /**
-     * Offer a key event to the registered handlers, most recently registered first. None is while a
-     * text field has focus ([typing]), so they never take a key the user meant to type.
+     * Offer a key event to the registered handlers, most recently registered first. While a text field
+     * has focus ([typing]) only those registered to handle keys while typing get it, so the others never
+     * take a key the user meant to type.
      *
      * @return true if a handler consumed the event
      */
     fun dispatch(event: android.view.KeyEvent, typing: Boolean = false): Boolean {
-        if (typing) return false
         val composeEvent = KeyEvent(event)
-        return handlers.reversed().any { handler -> handler.onKeyEvent(composeEvent) }
+        return handlers.reversed().any { handler -> (!typing || handler.whileTyping) && handler.onKeyEvent(composeEvent) }
     }
 
     internal fun register(handler: Handler) {
@@ -84,15 +84,16 @@ class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true
 
 /**
  * Handle hardware key presses (keyboard shortcuts, page turners, a TV's remote) while this composable
- * is on screen, except while a text field has focus.
+ * is on screen, except while a text field has focus unless [whileTyping].
  *
+ * @param whileTyping Also offer keys while a text field has focus, for a key no text field types (Escape)
  * @param onKeyEvent Return true to consume the event
  */
 @Composable
-fun OnKeyboardShortcut(onKeyEvent: (KeyEvent) -> Boolean) {
+fun OnKeyboardShortcut(whileTyping: Boolean = false, onKeyEvent: (KeyEvent) -> Boolean) {
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
-    DisposableEffect(Unit) {
-        val handler = HardwareKeyEvents.Handler { event -> currentOnKeyEvent(event) }
+    DisposableEffect(whileTyping) {
+        val handler = HardwareKeyEvents.Handler(whileTyping) { event -> currentOnKeyEvent(event) }
         HardwareKeyEvents.register(handler)
         onDispose { HardwareKeyEvents.unregister(handler) }
     }

@@ -93,4 +93,5 @@
     <string name="app_setting_full_screen_layout_description">Song lists and songs each fill the screen. Turn off to show a song beside its list and the pages in a side rail on wide screens.</string>
     <string name="app_setting_fit_to_screen">Fit songs to the screen</string>
     <string name="app_setting_fit_to_screen_description">Each song opens with the largest text that shows all of it at once, in its columns and with the chords as they are shown.</string>
+    <string name="shortcut_group_navigation" translation_description="Heading in the list of keyboard shortcuts above those that work on every screen: going back, opening the home screen\'s pages and the settings">Navigation</string>
 </resources>

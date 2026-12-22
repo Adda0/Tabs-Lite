@@ -67,6 +67,7 @@ import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
 import com.gbros.tabslite.ui.tab.tabPane
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.utilities.AppKeyboardShortcuts
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.SearchShortcut
@@ -186,6 +187,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             true
         }
     }
+    AppKeyboardShortcuts()
 
     val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
     val castBar by castBarViewModel.state.collectAsStateWithLifecycle()
