@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -94,6 +95,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.OnMainMenuShortcut
+import com.gbros.tabslite.utilities.keyboardNavigation
 import com.gbros.tabslite.utilities.hasMicrophone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -519,7 +521,20 @@ private fun HomePhoneLayout(
         }
     }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(initialPage) { pagerState.scrollToPage(initialPage.ordinal) }
+    // every page stays composed, ready to swipe to, except while keys move the focus: Tab would move it
+    // onto a page that isn't shown and scroll the pager there. The pages keep their state meanwhile.
+    val keyboardNavigation = keyboardNavigation()
+    val pagesComposed = if (keyboardNavigation) 0 else pages.size
+    val pageStateHolder = rememberSaveableStateHolder()
+    LaunchedEffect(initialPage) {
+        // a jump isn't a scroll the pagers would follow each other through, so move both
+        pagerState.scrollToPage(initialPage.ordinal)
+        if (!keyboardNavigation) sortPagerState.scrollToPage(initialPage.ordinal)
+    }
+    // the Sort By pager isn't shown while keys move the focus, so it may have missed pages
+    LaunchedEffect(keyboardNavigation) {
+        if (!keyboardNavigation) sortPagerState.scrollToPage(pagerState.currentPage)
+    }
 
     val content = @Composable {
         Column(modifier = if (windowSize.isShortAndWide && !LocalFullScreenLayout.current) Modifier.fillMaxWidth(0.4f) else Modifier) {
@@ -540,27 +555,36 @@ private fun HomePhoneLayout(
                 }
             }
 
-            HorizontalPager(
-                state = sortPagerState,
-                verticalAlignment = Alignment.Top,
-                beyondViewportPageCount = pages.size,
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp),
-                pageSpacing = 8.dp,
-            ) { page ->
-                sortByDropdown(pages[page])
+            if (keyboardNavigation) {
+                // only the page's own: Tab would pass through the Sort By of the pages beside it
+                Box(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                    sortByDropdown(pages[pagerState.currentPage])
+                }
+            } else {
+                HorizontalPager(
+                    state = sortPagerState,
+                    verticalAlignment = Alignment.Top,
+                    beyondViewportPageCount = pages.size,
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp),
+                    pageSpacing = 8.dp,
+                ) { page ->
+                    sortByDropdown(pages[page])
+                }
             }
         }
 
         HorizontalPager(
             state = pagerState,
             verticalAlignment = Alignment.Top,
-            beyondViewportPageCount = pages.size,
+            beyondViewportPageCount = pagesComposed,
             contentPadding = PaddingValues(horizontal = 8.dp),
             pageSpacing = 8.dp,
             modifier = Modifier
                 .fillMaxHeight()
         ) { page ->
-            pageContent(pages[page])
+            pageStateHolder.SaveableStateProvider("list$page") {
+                pageContent(pages[page])
+            }
         }
     }
 
