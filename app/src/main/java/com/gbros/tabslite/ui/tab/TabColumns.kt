@@ -65,6 +65,8 @@ internal class TabColumns(
     private val chordsInHeader: Boolean,
     private val headerHeightPx: MutableIntState,
     val headerHeight: Dp,
+    private val lastBlockItemIndex: Int,
+    private val bottomInsetPx: Int,
 ) {
     val used: Boolean get() = count > 1
 
@@ -111,9 +113,13 @@ internal class TabColumns(
         }
     }
 
-    /** One frame of timed autoscroll: the header first, then the columns in reading order */
+    /**
+     * One frame of timed autoscroll: the header first, then the columns in reading order. It holds while
+     * the whole song is on screen, so a song that fits below the header doesn't scroll the header away;
+     * hiding it is up to the details button.
+     */
     suspend fun autoscrollFrame(pacer: AutoscrollPacer, frameTimeNanos: Long, delayMs: Float?) {
-        if (delayMs == null || scrollState.isScrollInProgress || (used && lastColumn.isScrollInProgress)) {
+        if (delayMs == null || scrollState.isScrollInProgress || (used && lastColumn.isScrollInProgress) || songInView()) {
             pacer.skip(frameTimeNanos)
             return
         }
@@ -134,6 +140,18 @@ internal class TabColumns(
                 if (px > read && lastColumn.canScrollForward) lastColumn.scrollBy(px - read)
             }
         }
+    }
+
+    /** The song's first and last lines are both on screen, below the pinned chords and above the bottom inset */
+    private fun songInView(): Boolean {
+        val info = scrollState.layoutInfo
+        val visible = info.visibleItemsInfo
+        val first = visible.firstOrNull { it.index == firstBlockItemIndex } ?: return false
+        val last = visible.firstOrNull { it.index == lastBlockItemIndex } ?: return false
+        val top = visible.firstOrNull { it.index == stickyHeaderItemIndex }?.let { it.offset + it.size } ?: info.viewportStartOffset
+        // the columns leave the bottom inset free themselves
+        val bottom = info.viewportEndOffset - if (used) 0 else bottomInsetPx
+        return first.offset >= top && last.offset + last.size <= bottom && !(used && lastColumn.canScrollForward)
     }
 
     /**
@@ -244,6 +262,9 @@ internal fun rememberTabColumns(
         chordsInHeader = chordsInHeader,
         headerHeightPx = headerHeightPx,
         headerHeight = with(LocalDensity.current) { headerHeightPx.intValue.toDp() },
+        // the columns are one list item
+        lastBlockItemIndex = firstBlockItemIndex + if (columnCount > 1) 0 else state.content.size - 1,
+        bottomInsetPx = with(LocalDensity.current) { bottomInset.roundToPx() },
     )
 }
 

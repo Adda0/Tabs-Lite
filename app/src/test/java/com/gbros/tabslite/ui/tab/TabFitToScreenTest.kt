@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +64,8 @@ class TabFitToScreenTest {
                         } else {
                             items(state.content) { TabContentBlockView(block = it, fontSizeSp = state.fontSizeSp, fontStyle = state.fontStyle, onChordClick = {}) }
                         }
+                        // the controls below the song, like the tab screen's
+                        item { Spacer(Modifier.fillMaxWidth().height(48.dp)) }
                     }
                     columns = tabColumns
                     list = scrollState
@@ -98,6 +101,15 @@ class TabFitToScreenTest {
         assertFalse("the header and song are still all shown at $fontSize sp, bigger than the fitted $fitted sp", headerAndSongShown())
     }
 
+    /** Runs a second of timed autoscroll */
+    private fun autoscroll() {
+        val pacer = AutoscrollPacer()
+        for (ms in 0L..1000L step 100L) {
+            compose.runOnIdle { runBlocking { columns!!.autoscrollFrame(pacer, ms * 1_000_000, delayMs = 2f) } }
+            compose.waitForIdle()
+        }
+    }
+
     @Test
     fun shrinksALongSongToFitOneColumnBelowTheHeader() {
         show(columnCount = 1, lines = 15)
@@ -116,4 +128,30 @@ class TabFitToScreenTest {
         assertTrue("the text didn't change from 14 sp", fontSize != 14f)
         assertTrue(headerAndSongShown())
     }
+
+    private fun autoscrollAfterFit(columnCount: Int, lines: Int) {
+        show(columnCount = columnCount, lines = lines)
+        compose.runOnIdle { columns!!.fit.request(save = true) }
+        compose.waitForIdle()
+        autoscroll()
+        assertTrue("autoscroll moved a song fitted below the header", headerAndSongShown())
+    }
+
+    private fun autoscrollWithoutFit(columnCount: Int, lines: Int) {
+        show(columnCount = columnCount, lines = lines)
+        autoscroll()
+        assertTrue("autoscroll didn't move a song that doesn't fit", list!!.firstVisibleItemIndex > 0 || list!!.firstVisibleItemScrollOffset > 0)
+    }
+
+    @Test
+    fun autoscrollLeavesTheHeaderOfASongFittedInOneColumn() = autoscrollAfterFit(columnCount = 1, lines = 15)
+
+    @Test
+    fun autoscrollLeavesTheHeaderOfASongFittedInColumns() = autoscrollAfterFit(columnCount = 3, lines = 60)
+
+    @Test
+    fun autoscrollScrollsAwayFromASongThatDoesNotFitOneColumn() = autoscrollWithoutFit(columnCount = 1, lines = 15)
+
+    @Test
+    fun autoscrollScrollsAwayFromASongThatDoesNotFitColumns() = autoscrollWithoutFit(columnCount = 3, lines = 60)
 }
