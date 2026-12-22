@@ -92,6 +92,7 @@ import com.gbros.tabslite.ui.search.rememberTabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import com.gbros.tabslite.utilities.OnMainMenuShortcut
 import com.gbros.tabslite.utilities.hasMicrophone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -256,6 +257,7 @@ fun HomeScreen(
         }
     }
     var showMenu by remember { mutableStateOf(false) }
+    OnMainMenuShortcut { showMenu = true }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone

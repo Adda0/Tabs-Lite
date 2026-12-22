@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.ui.common.shortcutKeyNames
+import com.gbros.tabslite.ui.home.HomePage
 import com.gbros.tabslite.ui.tab.tabShortcutHelp
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -135,5 +136,39 @@ class AppKeyboardShortcutsTest {
         assertEquals(listOf("Ctrl", "F"), shortcutKeyNames(resources, AndroidKeyEvent.KEYCODE_F, AndroidKeyEvent.META_CTRL_ON))
         assertEquals(listOf("Ctrl", "3"), shortcutKeyNames(resources, AndroidKeyEvent.KEYCODE_3, AndroidKeyEvent.META_CTRL_ON))
         assertEquals(listOf("Esc"), shortcutKeyNames(resources, AndroidKeyEvent.KEYCODE_ESCAPE, 0))
+    }
+
+    @Test
+    fun ctrlAndANumberOpensThatHomePage() {
+        val ctrlOnly = KeyModifiers(ctrl = true)
+        assertEquals(AppShortcut.OpenHomePage(HomePage.Favorites), appShortcut(Key.One, ctrlOnly))
+        assertEquals(AppShortcut.OpenHomePage(HomePage.Popular), appShortcut(Key.NumPad2, ctrlOnly))
+        assertEquals(AppShortcut.OpenHomePage(HomePage.Tonight), appShortcut(Key.Five, ctrlOnly))
+        assertNull("no sixth page", appShortcut(Key.Six, ctrlOnly))
+        assertNull(appShortcut(Key.One, KeyModifiers.None))
+        assertNull(appShortcut(Key.One, KeyModifiers(ctrl = true, shift = true)))
+        assertNull(appShortcut(Key.One, KeyModifiers(alt = true)))
+
+        val opened = mutableListOf<HomePage>()
+        compose.setContent { AppKeyboardShortcuts(onOpenHomePage = { opened += it }) }
+        assertTrue(press(AndroidKeyEvent.KEYCODE_3, meta = ctrl))
+        assertEquals(listOf(HomePage.Playlists), opened)
+    }
+
+    @Test
+    fun ctrlCommaOpensTheMainMenuOnTheHomeScreen() {
+        assertEquals(AppShortcut.OpenSettings, appShortcut(Key.Comma, KeyModifiers(ctrl = true)))
+
+        var wentHome = 0
+        var menuOpened = 0
+        compose.setContent {
+            AppKeyboardShortcuts(onOpenMainMenu = { wentHome++ })
+            OnMainMenuShortcut { menuOpened++ }
+        }
+        assertTrue(press(AndroidKeyEvent.KEYCODE_COMMA, meta = ctrl))
+        compose.runOnIdle {
+            assertEquals(1, wentHome)
+            assertEquals(1, menuOpened)
+        }
     }
 }

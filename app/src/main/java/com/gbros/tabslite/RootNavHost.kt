@@ -187,7 +187,13 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             true
         }
     }
-    AppKeyboardShortcuts()
+    AppKeyboardShortcuts(
+        onOpenHomePage = { page ->
+            homePage.value = page
+            navController.popUpToHome()
+        },
+        onOpenMainMenu = navController::popUpToHome,
+    )
 
     val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
     val castBar by castBarViewModel.state.collectAsStateWithLifecycle()

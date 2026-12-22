@@ -1,22 +1,28 @@
 package com.gbros.tabslite.utilities
 
 import android.content.res.Configuration
+import android.view.KeyEvent.KEYCODE_1
+import android.view.KeyEvent.KEYCODE_COMMA
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_ESCAPE
 import android.view.KeyEvent.KEYCODE_SLASH
 import android.view.KeyEvent.META_ALT_ON
 import android.view.KeyEvent.META_CTRL_ON
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalConfiguration
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.KeyboardShortcutsDialog
+import com.gbros.tabslite.ui.home.HomePage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,12 +36,31 @@ internal sealed interface AppShortcut {
 
     /** Show the list of keyboard shortcuts */
     data object ShowShortcuts : AppShortcut
+
+    /** Open the main menu, which has the settings */
+    data object OpenSettings : AppShortcut
+
+    /** Show one of the home screen's pages */
+    data class OpenHomePage(val page: HomePage) : AppShortcut
+}
+
+/** Ctrl and the page's number shows a home screen page, as Ctrl and a number shows a browser's tab */
+private val PAGE_NUMBER_KEYS = listOf(
+    listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine),
+    listOf(Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9),
+)
+
+private fun homePageNumbered(key: Key): HomePage? {
+    val index = PAGE_NUMBER_KEYS.firstNotNullOfOrNull { keys -> keys.indexOf(key).takeIf { it >= 0 } } ?: return null
+    return HomePage.entries.getOrNull(index)
 }
 
 /**
  * Map a key press to a shortcut that works on every screen:
  * - Alt ← : back, as in browsers
  * - Ctrl / or ? : the list of keyboard shortcuts
+ * - Ctrl , : the main menu with the settings, as many apps open their preferences
+ * - Ctrl and a number : that home screen page, in their order there
  *
  * Escape goes back too, even from a text field, so it isn't here: see [isEscape].
  *
@@ -43,7 +68,11 @@ internal sealed interface AppShortcut {
  */
 internal fun appShortcut(key: Key, modifiers: KeyModifiers, typed: Int = 0): AppShortcut? = when {
     modifiers.altOnly && key == Key.DirectionLeft -> AppShortcut.Back
-    modifiers.ctrlOnly && !modifiers.shift && key == Key.Slash -> AppShortcut.ShowShortcuts
+    modifiers.ctrlOnly && !modifiers.shift -> when (key) {
+        Key.Slash -> AppShortcut.ShowShortcuts
+        Key.Comma -> AppShortcut.OpenSettings
+        else -> homePageNumbered(key)?.let { AppShortcut.OpenHomePage(it) }
+    }
     !modifiers.any && typed == '?'.code -> AppShortcut.ShowShortcuts
     else -> null
 }
@@ -58,8 +87,52 @@ internal val appShortcutHelp = ShortcutHelpGroup(
         ShortcutHelp(R.string.generic_action_back, KEYCODE_ESCAPE, 0),
         ShortcutHelp(R.string.generic_action_back, KEYCODE_DPAD_LEFT, META_ALT_ON),
         ShortcutHelp(R.string.keyboard_shortcuts_title, KEYCODE_SLASH, META_CTRL_ON),
-    )
+        ShortcutHelp(R.string.menu_section_settings, KEYCODE_COMMA, META_CTRL_ON),
+    ) + HomePage.entries.mapIndexed { index, page -> ShortcutHelp(page.title, KEYCODE_1 + index, META_CTRL_ON) }
 )
+
+@get:StringRes
+private val HomePage.title: Int
+    get() = when (this) {
+        HomePage.Favorites -> R.string.title_favorites_playlist
+        HomePage.Popular -> R.string.title_popular_playlist
+        HomePage.Playlists -> R.string.title_playlists_page
+        HomePage.LocalFiles -> R.string.title_local_files_page
+        HomePage.Tonight -> R.string.title_tonight_page
+    }
+
+/**
+ * Asks the home screen to open its main menu, from Ctrl+, on any screen: the app goes to the home
+ * screen, and the menu opens once it's shown
+ */
+object MainMenuShortcut {
+    private val _requested = MutableStateFlow(false)
+    val requested: StateFlow<Boolean> = _requested.asStateFlow()
+
+    fun request() {
+        _requested.value = true
+    }
+
+    fun consume() {
+        _requested.value = false
+    }
+}
+
+/**
+ * Open the main menu when [MainMenuShortcut] asks for it, while this composable is on screen
+ */
+@Composable
+fun OnMainMenuShortcut(open: () -> Unit) {
+    val currentOpen by rememberUpdatedState(open)
+    LaunchedEffect(Unit) {
+        MainMenuShortcut.requested.collect { requested ->
+            if (requested) {
+                MainMenuShortcut.consume()
+                currentOpen()
+            }
+        }
+    }
+}
 
 /**
  * Shows the list of keyboard shortcuts, from its shortcut or the main menu
@@ -88,9 +161,12 @@ fun hasHardwareKeyboard(): Boolean {
 /**
  * Handle the shortcuts that work on every screen. Put it before the screens, so their own shortcuts come
  * first.
+ *
+ * @param onOpenHomePage Go to the home screen, showing this page
+ * @param onOpenMainMenu Go to the home screen, and open its main menu once it's shown (see [OnMainMenuShortcut])
  */
 @Composable
-fun AppKeyboardShortcuts() {
+fun AppKeyboardShortcuts(onOpenHomePage: (HomePage) -> Unit = {}, onOpenMainMenu: () -> Unit = {}) {
     ProvideKeyboardShortcutHelp(appShortcutHelp)
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val goBack: () -> Boolean = {
@@ -111,6 +187,8 @@ fun AppKeyboardShortcuts() {
             when (shortcut) {
                 AppShortcut.Back -> goBack()
                 AppShortcut.ShowShortcuts -> { KeyboardShortcutsList.show(); true }
+                AppShortcut.OpenSettings -> { MainMenuShortcut.request(); onOpenMainMenu(); true }
+                is AppShortcut.OpenHomePage -> { onOpenHomePage(shortcut.page); true }
             }
         }
     }
